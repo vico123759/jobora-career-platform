@@ -230,7 +230,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     try:
         data = jwt.decode(
-            payload.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+            payload.token, settings.JWT_SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         if data.get("type") != "password_reset":
             raise HTTPException(status_code=400, detail="Invalid reset token")
@@ -241,11 +241,11 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
             detail="Reset token is invalid or has expired",
         )
 
-    user = db.query(User).filter(User.email == email.lower()).first()
+    user = db.query(User).filter(User.email == email).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user.hashed_password = hash_password(payload.new_password)
-    user.locked_until = None
+    user.password_hash = hash_password(payload.new_password)
     db.commit()
-    return {"message": "Password updated successfully. You can now sign in."}
+    return {"message": "Password has been reset successfully."}
+    
