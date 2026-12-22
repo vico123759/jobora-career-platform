@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: jobora-api
+    env: docker
+    rootDir: backend
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

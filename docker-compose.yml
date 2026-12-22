@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jobora
+      POSTGRES_PASSWORD: jobora_password
+      POSTGRES_DB: jobora_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - jobora_pgdata:/var/lib/postgresql/data
+
+volumes:
+  jobora_pgdata:

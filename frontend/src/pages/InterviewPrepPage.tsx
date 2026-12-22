@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { apiFetch } from '../lib/api';
+import { Mic, MessageSquare } from 'lucide-react';
+
+const TRACKS = ['Screening Interview', 'Technical Backend (SQL/Python)', 'System Design', 'Behavioural (STAR)'];
+
+export function InterviewPrepPage() {
+  const [track, setTrack] = useState(TRACKS[0]);
+  const [role, setRole] = useState('Junior Backend Engineer');
+  const [answer, setAnswer] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const askFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const prompt = `Conduct a ${track} evaluation for a ${role} role. Candidate response: "${answer}". Score strictly on Strengths, Weaknesses, Technical Accuracy, Communication, and suggest a stronger sample answer.`;
+      const res = await apiFetch<{ reply: string }>('/ai/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: answer, mode: 'interview' }),
+      });
+      setFeedback(res.reply);
+    } catch (err: any) {
+      setFeedback(`Note: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold flex items-center gap-2"><Mic className="w-7 h-7 text-purple-400" /> Interview Preparation</h1>
+        <p className="text-sm text-zinc-400 mt-1">Practice realistic interviews with transparent rubric feedback. Architecture is ready for future voice interviewing.</p>
+      </div>
+      <form onSubmit={askFeedback} className="p-5 rounded-xl bg-[#191922] border border-zinc-800 space-y-4">
+        <div className="grid sm:grid-cols-2 gap-3">
+          <select value={track} onChange={(e) => setTrack(e.target.value)} className="px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm">
+            {TRACKS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Target role" className="px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm" />
+        </div>
+        <textarea
+          rows={5}
+          required
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          placeholder="Paste your interview answer or ask for a practice question..."
+          className="w-full p-3 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
+        />
+        <button type="submit" disabled={loading} className="px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium flex items-center gap-2">
+          <MessageSquare className="w-4 h-4" /> {loading ? 'Evaluating...' : 'Evaluate Response'}
+        </button>
+      </form>
+      {feedback && (
+        <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200 whitespace-pre-wrap">
+          {feedback}
+        </div>
+      )}
+    </div>
+  );
+}
