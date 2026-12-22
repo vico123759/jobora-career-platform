@@ -34,12 +34,16 @@ def send_reset_email(to_email: str, token: str):
         print(f"[DEV] Password reset token for {to_email}: {token}")
         return
     resend.api_key = settings.RESEND_API_KEY
-    resend.Emails.send({
-        "from": settings.EMAIL_FROM,
-        "to": [to_email],
-        "subject": "Reset your Jobora password",
-        "html": f"<p>Your password reset token is:</p><p><strong>{token}</strong></p>",
-    })
+    try:
+        response = resend.Emails.send({
+            "from": settings.EMAIL_FROM,
+            "to": [to_email],
+            "subject": "Reset your Jobora password",
+            "html": f"<p>Your password reset token is:</p><p><strong>{token}</strong></p>",
+        })
+        print(f"[RESEND] Reset email sent to {to_email}: {response}")
+    except Exception as exc:
+        print(f"[RESEND ERROR] Failed to send reset email to {to_email}: {exc}")
 
 class PreferencesIn(BaseModel):
     marketing_consent: bool
