@@ -135,6 +135,16 @@ export function AuthPage() {
     </button>
   </div>
 )}
+{mode === 'reset' && (
+  <input
+    type="text"
+    required
+    placeholder="Paste reset token"
+    value={code}
+    onChange={(e) => setCode(e.target.value)}
+    className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-800 text-sm text-white"
+  />
+)}
           <input
             type="email"
             placeholder="Email address"
@@ -143,7 +153,7 @@ export function AuthPage() {
             className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
             required
           />
-          {mode !== 'verify' && (
+          {mode !== 'verify' && mode !== 'forgot' && (
           <div className="relative">
             <input
               type={showPw ? 'text' : 'password'}
@@ -168,7 +178,7 @@ export function AuthPage() {
           )}
 
           <button type="submit" disabled={loading} className="w-full py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 font-medium text-sm disabled:opacity-50">
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Verify email'}
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify email' : mode === 'forgot' ? 'Send reset token' : 'Reset password'}
           </button>
         </form>
 
