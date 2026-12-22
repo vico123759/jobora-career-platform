@@ -219,7 +219,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     expire = datetime.now(timezone.utc) + timedelta(minutes=15)
     reset_token = jwt.encode(
         {"sub": user.email, "type": "password_reset", "exp": expire},
-        settings.SECRET_KEY,
+        settings.JWT_SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
     send_reset_email(user.email, reset_token)
