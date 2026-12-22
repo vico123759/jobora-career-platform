@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/api';
 import { Eye, EyeOff } from 'lucide-react';
 
 export function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'forgot' | 'reset'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,6 +45,30 @@ export function AuthPage() {
         setMode('login');
         setCode('');
         setInfo('Email verified! You can now log in.');
+        return;
+      }
+
+      if (mode === 'forgot') {
+        await apiFetch('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email }),
+        });
+        setMode('reset');
+        setCode('');
+        setPassword('');
+        setInfo('If that email exists, a reset token has been sent. Paste it below with your new password.');
+        return;
+      }
+
+      if (mode === 'reset') {
+        await apiFetch('/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ token: code, new_password: password }),
+        });
+        setMode('login');
+        setCode('');
+        setPassword('');
+        setInfo('Password updated! You can now sign in.');
         return;
       }
 
@@ -99,6 +123,18 @@ export function AuthPage() {
               className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:border-zinc-500"
             />
           )}
+
+          {mode === 'login' && (
+  <div className="text-right">
+    <button
+      type="button"
+      onClick={() => { setMode('forgot'); setError(null); setInfo(null); }}
+      className="text-xs text-zinc-400 hover:text-white underline"
+    >
+      Forgot password?
+    </button>
+  </div>
+)}
           <input
             type="email"
             placeholder="Email address"

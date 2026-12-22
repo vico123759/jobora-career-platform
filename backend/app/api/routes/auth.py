@@ -1,6 +1,7 @@
 import math
 import secrets
 import resend
+import jwt 
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -10,7 +11,7 @@ from app.models.models import (
     User, Application, Company, CalendarEvent, StudyProgress,
     ResearchReport, GeneratedImage, AIConversation, Document
 )
-from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn
+from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest
 from app.core.config import settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import hash_password, verify_password, create_access_token
@@ -28,7 +29,17 @@ def send_verification_email(to_email: str, code: str):
         "subject": "Verify your Jobora account",
         "html": f"<p>Your verification code is: <strong>{code}</strong></p><p>It expires in 15 minutes.</p>",
     })
-
+def send_reset_email(to_email: str, token: str):
+    if not settings.RESEND_API_KEY:
+        print(f"[DEV] Password reset token for {to_email}: {token}")
+        return
+    resend.api_key = settings.RESEND_API_KEY
+    resend.Emails.send({
+        "from": settings.EMAIL_FROM,
+        "to": [to_email],
+        "subject": "Reset your Jobora password",
+        "html": f"<p>Your password reset token is:</p><p><strong>{token}</strong></p>",
+    })
 
 class PreferencesIn(BaseModel):
     marketing_consent: bool
@@ -197,3 +208,44 @@ def delete_account(current_user: User = Depends(get_current_user), db: Session =
     db.delete(current_user)
     db.commit()
     return {"message": "Account and associated records permanently deleted."}
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    if not user:
+        return {"message": "If that email exists, a reset token has been sent."}
+
+    expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+    reset_token = jwt.encode(
+        {"sub": user.email, "type": "password_reset", "exp": expire},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+    send_reset_email(user.email, reset_token)
+    return {"message": "If that email exists, a reset token has been sent."}
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        data = jwt.decode(
+            payload.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+        )
+        if data.get("type") != "password_reset":
+            raise HTTPException(status_code=400, detail="Invalid reset token")
+        email = data.get("sub")
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reset token is invalid or has expired",
+        )
+
+    user = db.query(User).filter(User.email == email.lower()).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.hashed_password = hash_password(payload.new_password)
+    user.locked_until = None
+    db.commit()
+    return {"message": "Password updated successfully. You can now sign in."}
