@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ApiError, apiFetch } from '../lib/api';
+import { ApiError, apiFetch, apiStream } from '../lib/api';
 
 interface Report { id: number; query: string; status: string; summary?: string; created_at: string; }
 
@@ -18,9 +18,14 @@ export function DeepResearchPage() {
     setLoading(true);
     setMsg(null);
     try {
-      const r = await apiFetch<Report>('/research', { method: 'POST', body: JSON.stringify({ query }) });
-      setReports((prev) => [r, ...prev]);
+      let streamedSummary = '';
+      await apiStream('/research', { query, stream: true }, (text) => {
+        streamedSummary += text;
+        setMsg(streamedSummary);
+      });
       setQuery('');
+      setMsg(null);
+      await load();
     } catch (err: any) {
       setMsg(err.message);
       setCanRetry(err instanceof ApiError && err.retryable);

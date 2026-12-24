@@ -128,6 +128,7 @@ class AIChatRequest(BaseModel):
 
 class ResearchRequest(BaseModel):
     query: str = Field(min_length=5)
+    stream: bool = False
 
 
 class ImageGenRequest(BaseModel):
