@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Layout } from './components/Layout';
 import { JobiMascot } from './components/JobiMascot';
 import { AuthPage } from './pages/AuthPage';
@@ -16,38 +18,102 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { HelpAndLegalPage } from './pages/HelpAndLegalPage';
 import { InterviewPrepPage } from './pages/InterviewPrepPage';
+import './pages/HomePage.css';
 
 function LandingPage() {
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reduceMotion) return;
+
+    const root = document.querySelector<HTMLElement>('.home-page');
+    const onScroll = () => {
+      if (!root) return;
+      const y = Math.min(window.scrollY, 900);
+      root.style.setProperty('--home-scroll-far', `${y * -0.08}px`);
+      root.style.setProperty('--home-scroll-near', `${y * -0.14}px`);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!root) return;
+      const rect = root.getBoundingClientRect();
+      root.style.setProperty('--home-pointer-x', `${event.clientX - rect.left}px`);
+      root.style.setProperty('--home-pointer-y', `${event.clientY - rect.top}px`);
+    };
+
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    root?.addEventListener('pointermove', onPointerMove);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      root?.removeEventListener('pointermove', onPointerMove);
+    };
+  }, [reduceMotion]);
+
+  const reveal = reduceMotion ? {} : { initial: { opacity: 0, y: 22 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.18 }, transition: { duration: 0.55, ease: 'easeOut' as const } };
+
   return (
-    <div className="min-h-screen bg-[#111116] text-zinc-100 flex flex-col">
-      <header className="max-w-6xl w-full mx-auto px-6 py-5 flex items-center justify-between">
-        <span className="text-2xl font-bold text-purple-400">Jobora</span>
-        <div className="flex gap-3">
-          <Link to="/auth" className="px-4 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-sm">Log in</Link>
-          <Link to="/dashboard" className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium">Launch App</Link>
-        </div>
+    <div className="home-page">
+      <div className="home-aura home-aura-far" aria-hidden="true" />
+      <div className="home-aura home-aura-near" aria-hidden="true" />
+      <header className="home-nav">
+        <Link to="/" className="home-logo" aria-label="Jobora home">Jobora</Link>
+        <nav className="home-nav-actions" aria-label="Primary navigation">
+          <Link to="/auth" className="home-nav-secondary">Log in</Link>
+          <Link to="/dashboard" className="home-nav-primary">Launch App</Link>
+        </nav>
       </header>
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-16 grid md:grid-cols-2 gap-12 items-center">
-        <div>
-          <span className="text-xs uppercase tracking-widest text-purple-400">By DarkVicoNox</span>
-          <h1 className="text-4xl md:text-6xl font-extrabold mt-3 leading-tight">
-            Your career. <span className="text-purple-400">Your control.</span>
-          </h1>
-          <p className="text-zinc-400 mt-5 text-lg">
-            Your dream job called. You missed it. Track real applications, prep interviews, research companies, and study with Jobora AI.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/auth" className="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 font-medium">Get Started Free</Link>
-            <Link to="/applications" className="px-6 py-3 rounded-xl border border-zinc-700 hover:bg-zinc-800 font-medium">Open Tracker</Link>
-          </div>
-        </div>
-        <div className="flex flex-col items-center justify-center">
-          <JobiMascot expression="happy" className="w-64 h-64" />
-          <p className="text-sm text-zinc-400 mt-2">Meet Jobi — watching your cursor, cheering your offers.</p>
-        </div>
+
+      <main className="home-main">
+        <section className="home-hero">
+          <motion.div className="home-hero-copy" initial={reduceMotion ? undefined : { opacity: 0, y: 24 }} animate={reduceMotion ? undefined : { opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: 'easeOut' }}>
+            <motion.span className="home-eyebrow" initial={reduceMotion ? undefined : { opacity: 0, x: -12 }} animate={reduceMotion ? undefined : { opacity: 1, x: 0 }} transition={{ delay: 0.12, duration: 0.45 }}>By DarkVicoNox</motion.span>
+            <h1>
+              Your career. <span>Your control.</span>
+            </h1>
+            <p>
+              Your dream job called. You missed it. Track real applications, prep interviews, research companies, and study with Jobora AI.
+            </p>
+            <div className="home-ctas">
+              <Link to="/auth" className="home-cta home-cta-primary">Get Started Free</Link>
+              <Link to="/applications" className="home-cta home-cta-secondary">Open Tracker</Link>
+            </div>
+          </motion.div>
+
+          <motion.div className="home-mascot-stage" initial={reduceMotion ? undefined : { opacity: 0, scale: 0.94, y: 18 }} animate={reduceMotion ? undefined : { opacity: 1, scale: 1, y: 0 }} transition={{ delay: 0.18, duration: 0.7, ease: 'easeOut' }}>
+            <div className="home-mascot-halo" aria-hidden="true" />
+            <JobiMascot expression="happy" className="home-mascot" />
+            <p>Meet Jobi — watching your cursor, cheering your offers.</p>
+          </motion.div>
+        </section>
+
+        <motion.section className="home-proof" {...reveal}>
+          {[
+            ['Track real applications', 'Keep every opportunity, status, note, and follow-up in one focused workspace.'],
+            ['Prep interviews', 'Practice realistic interview answers and get structured feedback.'],
+            ['Research companies', 'Turn role and company questions into a clearer career plan.'],
+            ['Study with Jobora AI', 'Keep learning, preparing, and improving inside the same platform.'],
+          ].map(([title, description], index) => (
+            <motion.article
+              className="home-feature"
+              key={title}
+              {...reveal}
+              transition={{ duration: 0.5, delay: reduceMotion ? 0 : index * 0.08, ease: 'easeOut' as const }}
+              onPointerMove={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.style.setProperty('--feature-x', `${event.clientX - rect.left}px`);
+                event.currentTarget.style.setProperty('--feature-y', `${event.clientY - rect.top}px`);
+              }}
+            >
+              <span className="home-feature-index">0{index + 1}</span>
+              <h2>{title}</h2>
+              <p>{description}</p>
+            </motion.article>
+          ))}
+        </motion.section>
       </main>
-      <footer className="border-t border-zinc-800 py-6 text-center text-xs text-zinc-500">
-        Jobora © {new Date().getFullYear()} DarkVicoNox · <Link to="/help" className="hover:text-purple-400">Privacy, Terms, Cookies & Support</Link>
+
+      <footer className="home-footer">
+        Jobora © {new Date().getFullYear()} DarkVicoNox · <Link to="/help">Privacy, Terms, Cookies &amp; Support</Link>
       </footer>
     </div>
   );
