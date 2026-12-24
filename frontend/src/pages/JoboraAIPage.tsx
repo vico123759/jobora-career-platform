@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, apiStream } from '../lib/api';
 import { Send, Sparkles, Copy, Check } from 'lucide-react';
 import './JoboraAIPage.css';
@@ -19,6 +19,29 @@ export function JoboraAIPage() {
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [busyNotice, setBusyNotice] = useState(false);
   const [lastPrompt, setLastPrompt] = useState('');
+  const activeRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => activeRequest.current?.abort(), []);
+
+  const compactHistory = (items: typeof messages) => items
+    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .slice(-6)
+    .map((message) => ({ role: message.role, text: message.text.slice(0, 1500) }));
+
+  const streamText = (onText: (text: string) => void) => {
+    let pending = '';
+    let frame = 0;
+    return (text: string) => {
+      pending += text;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const chunk = pending;
+        pending = '';
+        if (chunk) onText(chunk);
+      });
+    };
+  };
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,14 +50,13 @@ export function JoboraAIPage() {
     setInput('');
     setLastPrompt(text);
     setBusyNotice(false);
-    const history = messages
-      .filter((message) => message.role === 'user' || message.role === 'assistant')
-      .slice(-12)
-      .map((message) => ({ role: message.role, text: message.text.slice(0, 4000) }));
+    const history = compactHistory(messages);
     setMessages((m) => [...m, { role: 'user', text }, { role: 'assistant', text: '' }]);
     setLoading(true);
+    activeRequest.current?.abort();
+    activeRequest.current = new AbortController();
     try {
-      await apiStream('/ai/chat', { message: text, mode, history, stream: true }, (chunk) => {
+      const appendChunk = streamText((chunk) => {
         setMessages((m) => {
           const updated = [...m];
           const last = updated[updated.length - 1];
@@ -42,6 +64,7 @@ export function JoboraAIPage() {
           return updated;
         });
       });
+      await apiStream('/ai/chat', { message: text, mode, history, stream: true }, appendChunk, activeRequest.current.signal);
     } catch (err: any) {
       const busy = err instanceof ApiError && (err.status === 503 || err.status === 429 || err.code === 'UNAVAILABLE');
       setBusyNotice(busy);
@@ -66,14 +89,13 @@ export function JoboraAIPage() {
     const updated = [...messages];
     if (updated[updated.length - 1]?.role === 'error') updated.pop();
     if (updated[updated.length - 1]?.role === 'assistant' && !updated[updated.length - 1].text) updated.pop();
-    const retryHistory = updated
-      .filter((message) => message.role === 'user' || message.role === 'assistant')
-      .filter((message, index, list) => !(index === list.length - 1 && message.role === 'user' && message.text === lastPrompt))
-      .slice(-12)
-      .map((message) => ({ role: message.role, text: message.text.slice(0, 4000) }));
+    const retryHistory = compactHistory(updated)
+      .filter((message, index, list) => !(index === list.length - 1 && message.role === 'user' && message.text === lastPrompt));
     setMessages([...updated, { role: 'assistant', text: '' }]);
+    activeRequest.current?.abort();
+    activeRequest.current = new AbortController();
     try {
-      await apiStream('/ai/chat', { message: lastPrompt, mode, history: retryHistory, stream: true }, (chunk) => {
+      const appendChunk = streamText((chunk) => {
         setMessages((m) => {
           const updated = [...m];
           const last = updated[updated.length - 1];
@@ -81,6 +103,7 @@ export function JoboraAIPage() {
           return updated;
         });
       });
+      await apiStream('/ai/chat', { message: lastPrompt, mode, history: retryHistory, stream: true }, appendChunk, activeRequest.current.signal);
     } catch (err: any) {
       const busy = err instanceof ApiError && (err.status === 503 || err.status === 429 || err.code === 'UNAVAILABLE');
       setBusyNotice(busy);

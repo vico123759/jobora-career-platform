@@ -54,24 +54,32 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   return res.json();
 }
 
-export async function apiStream(path: string, body: unknown, onText: (text: string) => void): Promise<void> {
+export async function apiStream(path: string, body: unknown, onText: (text: string) => void, signal?: AbortSignal): Promise<void> {
   const token = localStorage.getItem('jobora_token');
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener('abort', abortFromCaller, { once: true });
+  if (signal?.aborted) controller.abort();
   const timeout = window.setTimeout(() => controller.abort(), 90000);
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
   } catch (error) {
     window.clearTimeout(timeout);
-    if (controller.signal.aborted) throw new Error('AI response timed out. Please try again.');
+    signal?.removeEventListener('abort', abortFromCaller);
+    if (controller.signal.aborted) {
+      if (signal?.aborted) throw new Error('AI response cancelled.');
+      throw new Error('AI response timed out. Please try again.');
+    }
     throw new Error(error instanceof Error ? `Network request failed: ${error.message}` : 'Network request failed.');
   }
 
   if (!res.ok) {
     window.clearTimeout(timeout);
+    signal?.removeEventListener('abort', abortFromCaller);
     let data: any = null;
     try { data = await res.json(); } catch { /* ignore */ }
     const detail = data?.detail && typeof data.detail === 'object' ? data.detail : data;
@@ -79,6 +87,7 @@ export async function apiStream(path: string, body: unknown, onText: (text: stri
   }
   if (!res.body) {
     window.clearTimeout(timeout);
+    signal?.removeEventListener('abort', abortFromCaller);
     throw new Error('The AI service returned an empty stream.');
   }
 
@@ -105,6 +114,7 @@ export async function apiStream(path: string, body: unknown, onText: (text: stri
     }
   } finally {
     reader.releaseLock();
+    signal?.removeEventListener('abort', abortFromCaller);
     window.clearTimeout(timeout);
   }
 }
