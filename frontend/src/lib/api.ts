@@ -6,7 +6,22 @@ function errorMessage(status: number, data: any): string {
     const detail = data.detail;
     return `${detail.provider || 'API'} ${detail.status || status}: ${detail.message || 'Request failed'}`;
   }
+  if (data?.message) return data.message;
   return `Request failed (${status})`;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  retryable: boolean;
+
+  constructor(message: string, status: number, code?: string, retryable = false) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.retryable = retryable;
+  }
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -32,7 +47,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   if (!res.ok) {
     let data: any = null;
     try { data = await res.json(); } catch { /* ignore */ }
-    throw new Error(errorMessage(res.status, data));
+    const detail = data?.detail && typeof data.detail === 'object' ? data.detail : data;
+    throw new ApiError(errorMessage(res.status, data), res.status, detail?.code, Boolean(detail?.retryable));
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -58,7 +74,8 @@ export async function apiStream(path: string, body: unknown, onText: (text: stri
     window.clearTimeout(timeout);
     let data: any = null;
     try { data = await res.json(); } catch { /* ignore */ }
-    throw new Error(errorMessage(res.status, data));
+    const detail = data?.detail && typeof data.detail === 'object' ? data.detail : data;
+    throw new ApiError(errorMessage(res.status, data), res.status, detail?.code, Boolean(detail?.retryable));
   }
   if (!res.body) {
     window.clearTimeout(timeout);
@@ -81,7 +98,7 @@ export async function apiStream(path: string, body: unknown, onText: (text: stri
         if (!dataLines.length) continue;
         const data = JSON.parse(dataLines.join('\n'));
         if (lines.some((line) => line === 'event: error')) {
-          throw new Error(`Gemini ${data.status || ''}: ${data.detail || 'Streaming request failed.'}`);
+          throw new ApiError(data.message || 'Gemini streaming request failed.', data.status || 502, data.code, Boolean(data.retryable));
         }
         if (data.text) onText(data.text);
       }

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     ALLOWED_HOSTS: str = "localhost,127.0.0.1,*"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash"
+    GEMINI_FALLBACK_MODEL: str = ""
     GEMINI_IMAGE_MODEL: str = "gemini-2.5-flash-image"
     UPLOAD_DIR: str = "./uploads"
     RESEND_API_KEY: str = ""

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { apiStream } from '../lib/api';
+import { ApiError, apiStream } from '../lib/api';
 import { Send, Sparkles, Copy, Check } from 'lucide-react';
 
 const MODES = [
@@ -16,12 +16,16 @@ export function JoboraAIPage() {
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant' | 'error'; text: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [busyNotice, setBusyNotice] = useState(false);
+  const [lastPrompt, setLastPrompt] = useState('');
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
     const text = input.trim();
     setInput('');
+    setLastPrompt(text);
+    setBusyNotice(false);
     const history = messages
       .filter((message) => message.role === 'user' || message.role === 'assistant')
       .slice(-12)
@@ -38,12 +42,51 @@ export function JoboraAIPage() {
         });
       });
     } catch (err: any) {
+      const busy = err instanceof ApiError && (err.status === 503 || err.status === 429 || err.code === 'UNAVAILABLE');
+      setBusyNotice(busy);
       setMessages((m) => {
         const updated = [...m];
         if (updated[updated.length - 1]?.role === 'assistant' && !updated[updated.length - 1].text) {
-          updated[updated.length - 1] = { role: 'error', text: err.message };
+          updated[updated.length - 1] = { role: 'error', text: busy ? 'Gemini is busy right now.' : err.message };
         } else {
-          updated.push({ role: 'error', text: err.message });
+          updated.push({ role: 'error', text: busy ? 'Gemini is busy right now.' : err.message });
+        }
+        return updated;
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const retryLastPrompt = async () => {
+    if (!lastPrompt || loading) return;
+    setBusyNotice(false);
+    setLoading(true);
+    const updated = [...messages];
+    if (updated[updated.length - 1]?.role === 'error') updated.pop();
+    if (updated[updated.length - 1]?.role === 'assistant' && !updated[updated.length - 1].text) updated.pop();
+    const retryHistory = updated
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .filter((message, index, list) => !(index === list.length - 1 && message.role === 'user' && message.text === lastPrompt))
+      .slice(-12)
+      .map((message) => ({ role: message.role, text: message.text.slice(0, 4000) }));
+    setMessages([...updated, { role: 'assistant', text: '' }]);
+    try {
+      await apiStream('/ai/chat', { message: lastPrompt, mode, history: retryHistory, stream: true }, (chunk) => {
+        setMessages((m) => {
+          const updated = [...m];
+          const last = updated[updated.length - 1];
+          if (last?.role === 'assistant') updated[updated.length - 1] = { ...last, text: last.text + chunk };
+          return updated;
+        });
+      });
+    } catch (err: any) {
+      const busy = err instanceof ApiError && (err.status === 503 || err.status === 429 || err.code === 'UNAVAILABLE');
+      setBusyNotice(busy);
+      setMessages((m) => {
+        const updated = [...m];
+        if (updated[updated.length - 1]?.role === 'assistant' && !updated[updated.length - 1].text) {
+          updated[updated.length - 1] = { role: 'error', text: busy ? 'Gemini is busy right now.' : err.message };
         }
         return updated;
       });
@@ -92,6 +135,14 @@ export function JoboraAIPage() {
             )}
           </div>
         ))}
+        {busyNotice && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
+            <span>Gemini is busy. Please retry shortly.</span>
+            <button type="button" onClick={retryLastPrompt} disabled={loading} className="shrink-0 rounded-md border border-amber-700 px-2 py-1 hover:bg-amber-900/60 disabled:opacity-50">
+              Retry
+            </button>
+          </div>
+        )}
         {loading && <div className="text-xs text-purple-400 animate-pulse">Jobora AI is thinking...</div>}
       </div>
 

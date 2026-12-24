@@ -1,5 +1,7 @@
 import asyncio
 import json
+import logging
+import random
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,6 +20,7 @@ from app.schemas.schemas import (
 from app.api.deps import get_current_user
 
 router = APIRouter(tags=["Core Modules"])
+logger = logging.getLogger("jobora.ai")
 ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api"
 
 @router.get("/jobs")
@@ -153,76 +156,110 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
             contents.append({"role": role, "parts": [{"text": text}]})
     contents.append({"role": "user", "parts": [{"text": payload.message.strip()}]})
 
-    request_body = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-    }
+    request_body = {"system_instruction": {"parts": [{"text": system_prompt}]}, "contents": contents}
     timeout = httpx.Timeout(60.0, connect=10.0)
 
-    if payload.stream:
-        stream_url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:streamGenerateContent?alt=sse"
+    def provider_error(resp: httpx.Response) -> tuple[str, str]:
+        code = "UPSTREAM_ERROR"
+        message = "Gemini is temporarily unavailable. Please retry."
+        try:
+            data = resp.json()
+            error = data.get("error", {})
+            code = str(error.get("status") or error.get("code") or code)
+            upstream_message = error.get("message")
+            if upstream_message:
+                message = str(upstream_message)[:300]
+        except Exception:
+            pass
+        return code, message
 
+    def structured_error(status: int, code: str, message: str, retryable: bool) -> dict:
+        return {"status": status, "code": code, "message": message, "retryable": retryable}
+
+    async def transient_request(client: httpx.AsyncClient, url: str, stream: bool = False):
+        last_resp = None
+        for attempt in range(3):
+            try:
+                if stream:
+                    resp = await client.send(client.build_request("POST", url, headers={"x-goog-api-key": settings.GEMINI_API_KEY}, json=request_body), stream=True)
+                else:
+                    resp = await client.post(url, headers={"x-goog-api-key": settings.GEMINI_API_KEY}, json=request_body)
+                if resp.status_code in (429, 503) and attempt < 2:
+                    last_resp = resp
+                    await resp.aclose()
+                    await asyncio.sleep(min(0.35 * (2 ** attempt) + random.uniform(0, 0.15), 0.65))
+                    continue
+                return resp
+            except (httpx.TimeoutException, httpx.TransportError):
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(min(0.35 * (2 ** attempt) + random.uniform(0, 0.15), 0.65))
+        return last_resp
+
+    primary = settings.GEMINI_MODEL
+    fallback = settings.GEMINI_FALLBACK_MODEL.strip()
+
+    if payload.stream:
         async def event_stream():
             async with httpx.AsyncClient(timeout=timeout) as client:
-                async with client.stream(
-                    "POST",
-                    stream_url,
-                    headers={"x-goog-api-key": settings.GEMINI_API_KEY},
-                    json=request_body,
-                ) as resp:
-                    if resp.status_code != 200:
-                        body = (await resp.aread()).decode("utf-8", errors="replace")[:2000]
-                        yield f"event: error\ndata: {json.dumps({'status': resp.status_code, 'detail': body or 'Gemini streaming request failed.'})}\n\n"
-                        return
-                    async for line in resp.aiter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        data = line[5:].strip()
-                        if not data or data == "[DONE]":
-                            continue
-                        try:
-                            provider_data = json.loads(data)
-                            candidates = provider_data.get("candidates", [])
-                            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-                            text = "".join(part.get("text", "") for part in parts)
-                            if text:
-                                yield f"data: {json.dumps({'text': text})}\n\n"
-                        except (json.JSONDecodeError, IndexError, AttributeError):
-                            continue
+                selected_model = primary
+                resp = await transient_request(client, f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:streamGenerateContent?alt=sse", stream=True)
+                if getattr(resp, "status_code", 200) == 503 and fallback and fallback != primary:
+                    code, _ = provider_error(resp)
+                    await resp.aclose()
+                    selected_model = fallback
+                    resp = await transient_request(client, f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:streamGenerateContent?alt=sse", stream=True)
+                if getattr(resp, "status_code", 200) != 200:
+                    code, message = provider_error(resp)
+                    error = structured_error(resp.status_code, code, message, resp.status_code in (429, 503))
+                    yield f"event: error\ndata: {json.dumps(error)}\n\n"
+                    await resp.aclose()
+                    return
+                logger.info("Gemini stream answered by model=%s", selected_model)
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if not data or data == "[DONE]":
+                        continue
+                    try:
+                        provider_data = json.loads(data)
+                        candidates = provider_data.get("candidates", [])
+                        parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                        text = "".join(part.get("text", "") for part in parts)
+                        if text:
+                            yield f"data: {json.dumps({'text': text})}\n\n"
+                    except (json.JSONDecodeError, IndexError, AttributeError):
+                        continue
 
-        return StreamingResponse(
-            event_stream(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+        return StreamingResponse(event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
-    last_error = None
-    for attempt in range(3):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{primary}:generateContent"
+    async with httpx.AsyncClient(timeout=timeout) as client:
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(url, headers={"x-goog-api-key": settings.GEMINI_API_KEY}, json=request_body)
-            if resp.status_code == 200:
-                candidates = resp.json().get("candidates", [])
-                parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-                reply = "".join(part.get("text", "") for part in parts)
-                return {"reply": reply or "No response text returned.", "mode": payload.mode}
-            if resp.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
-                raise HTTPException(
-                    status_code=502,
-                    detail={"provider": "Gemini", "status": resp.status_code, "message": resp.text[:2000] or "Gemini request failed."},
-                )
-            last_error = resp
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            last_error = exc
-            if attempt == 2:
-                raise HTTPException(
-                    status_code=504,
-                    detail={"provider": "Gemini", "status": 504, "message": "Gemini request timed out or the provider connection failed."},
-                )
-        await asyncio.sleep(2 ** attempt)
+            resp = await transient_request(client, url)
+        except (httpx.TimeoutException, httpx.TransportError):
+            raise HTTPException(status_code=504, detail=structured_error(504, "TIMEOUT", "Gemini timed out. Please retry.", True))
 
-    raise HTTPException(status_code=502, detail={"provider": "Gemini", "status": getattr(last_error, "status_code", 502), "message": "Gemini request failed after retries."})
+    if getattr(resp, "status_code", 200) == 503 and fallback and fallback != primary:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            try:
+                fallback_resp = await transient_request(client, f"https://generativelanguage.googleapis.com/v1beta/models/{fallback}:generateContent")
+                logger.info("Gemini fallback answered by model=%s", fallback)
+                resp = fallback_resp
+            except (httpx.TimeoutException, httpx.TransportError):
+                raise HTTPException(status_code=504, detail=structured_error(504, "TIMEOUT", "Gemini timed out. Please retry.", True))
+
+    if resp.status_code != 200:
+        code, message = provider_error(resp)
+        status = resp.status_code if resp.status_code in (429, 503) else 502
+        raise HTTPException(status_code=status, detail=structured_error(status, code, message, status in (429, 503)))
+
+    logger.info("Gemini request answered by model=%s", fallback if 'fallback_resp' in locals() and resp is fallback_resp else primary)
+    candidates = resp.json().get("candidates", [])
+    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+    reply = "".join(part.get("text", "") for part in parts)
+    return {"reply": reply or "No response text returned.", "mode": payload.mode}
 
 
 @router.get("/research")
