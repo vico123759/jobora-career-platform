@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { AuthMascot } from '../components/AuthMascot';
+import './AuthPage.css';
 
 export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'forgot' | 'reset'>('login');
@@ -14,7 +16,12 @@ export function AuthPage() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [confetti, setConfetti] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [activeField, setActiveField] = useState<'email' | 'password' | null>(null);
   const navigate = useNavigate();
+
 useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token');
@@ -23,6 +30,30 @@ useEffect(() => {
       setMode('reset');
     }
   }, []);
+
+  useEffect(() => {
+    if (error) setToast({ kind: 'error', text: error });
+  }, [error]);
+
+  useEffect(() => {
+    if (info) setToast({ kind: 'success', text: info });
+  }, [info]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const markSuccess = (celebrate = false) => {
+    setSubmitSuccess(true);
+    if (celebrate) {
+      setConfetti(true);
+      window.setTimeout(() => setConfetti(false), 1400);
+    }
+    window.setTimeout(() => setSubmitSuccess(false), 900);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -41,6 +72,7 @@ useEffect(() => {
         });
         setMode('verify');
         setInfo('Check your email for the 6-digit verification code.');
+        markSuccess(true);
         return;
       }
 
@@ -52,6 +84,7 @@ useEffect(() => {
         setMode('login');
         setCode('');
         setInfo('Email verified! You can now log in.');
+        markSuccess();
         return;
       }
 
@@ -64,6 +97,7 @@ useEffect(() => {
         setCode('');
         setPassword('');
         setInfo('If that email exists, a reset token has been sent. Paste it below with your new password.');
+        markSuccess();
         return;
       }
 
@@ -76,6 +110,7 @@ useEffect(() => {
         setCode('');
         setPassword('');
         setInfo('Password updated! You can now sign in.');
+        markSuccess();
         return;
       }
 
@@ -85,6 +120,7 @@ useEffect(() => {
       });
       localStorage.setItem('jobora_token', data.access_token);
       localStorage.setItem('jobora_user', JSON.stringify(data.user));
+      markSuccess();
       navigate('/dashboard');
      } catch (err: any) {
       setError(err.message);
@@ -94,10 +130,52 @@ useEffect(() => {
   };
 
   return (
-    <div className="min-h-screen bg-[#111116] text-zinc-100 flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-[#191922] border border-zinc-800 rounded-2xl p-6">
-        <h2 className="text-2xl font-bold mb-1">{mode === 'login' ? 'Sign in to Jobora' : 'Create your Jobora account'}</h2>
-        <p className="text-sm text-zinc-400 mb-5">Your career. Your control.</p>
+    <main className="auth-page-shell">
+      {toast && <div className={`auth-toast is-${toast.kind}`} role="status">{toast.text}</div>}
+      {confetti && (
+        <div className="auth-confetti" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, index) => <i key={index} style={{ '--confetti-index': index } as React.CSSProperties} />)}
+        </div>
+      )}
+      <div className={`auth-stage auth-stage-${mode}`}>
+        <div className="auth-lamp" aria-hidden="true">
+          <span className="auth-lamp-cord" />
+          <span className="auth-lamp-shade" />
+          <span className="auth-lamp-glow" />
+        </div>
+        <AuthMascot activeField={activeField} mode={mode} />
+        <section className={`auth-card ${error ? 'has-error' : ''}`} aria-labelledby="auth-heading">
+          <header className="auth-card-header">
+            <div className="auth-brand-mark" aria-hidden="true">J</div>
+            <div key={`heading-${mode}`} className="auth-heading-wrap">
+              <h1 id="auth-heading" className="auth-heading">{mode === 'login' ? 'Sign in to Jobora' : mode === 'register' ? 'Create your Jobora account' : mode === 'verify' ? 'Verify your email' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h1>
+              <p className="auth-subheading">Your career. Your control.</p>
+            </div>
+          </header>
+
+          {(mode === 'login' || mode === 'register') && (
+            <div className="auth-mode-toggle" role="tablist" aria-label="Authentication mode">
+              <span className={`auth-mode-highlight ${mode === 'register' ? 'is-register' : ''}`} aria-hidden="true" />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={mode === 'login' ? 'is-active' : ''}
+                onClick={() => setMode('login')}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={mode === 'register' ? 'is-active' : ''}
+                onClick={() => setMode('register')}
+              >
+                Sign up
+              </button>
+            </div>
+          )}
 
        {error && <div className="mb-4 p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-sm">{error}</div>}
        {info && (
@@ -107,28 +185,34 @@ useEffect(() => {
         )}
         
  
-        <form onSubmit={submit} className="space-y-4">
+        <form key={`form-${mode}`} onSubmit={submit} className="auth-form space-y-4">
           {mode === 'register' && (
-            <input
-              type="text"
-              placeholder="Full name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
-              required
-            />
+            <label className="auth-field">
+              <input
+                type="text"
+                placeholder=" "
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+              />
+              <span>Full name</span>
+              {fullName.trim().length >= 2 && <Check className="auth-valid-check" aria-label="Valid" />}
+            </label>
           )}
           {mode === 'verify' && (
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="6-digit verification code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-              className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:border-zinc-500"
-            />
+            <label className="auth-field">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder=" "
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+              />
+              <span>6-digit verification code</span>
+              {/^\d{6}$/.test(code) && <Check className="auth-valid-check" aria-label="Valid" />}
+            </label>
           )}
 
           {mode === 'login' && (
@@ -143,38 +227,49 @@ useEffect(() => {
   </div>
 )}
 {mode === 'reset' && (
-  <input
-    type="text"
-    required
-    placeholder="Paste reset token"
-    value={code}
-    onChange={(e) => setCode(e.target.value)}
-    className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-800 text-sm text-white"
-  />
+  <label className="auth-field">
+    <input
+      type="text"
+      required
+      placeholder=" "
+      value={code}
+      onChange={(e) => setCode(e.target.value)}
+    />
+    <span>Paste reset token</span>
+    {code.trim().length > 0 && <Check className="auth-valid-check" aria-label="Valid" />}
+  </label>
 )}
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
-            required
-          />
+          <label className="auth-field">
+            <input
+              type="email"
+              placeholder=" "
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onFocus={() => setActiveField('email')}
+              onBlur={() => setActiveField(null)}
+              required
+            />
+            <span>Email address</span>
+            {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && <Check className="auth-valid-check" aria-label="Valid" />}
+          </label>
           {mode !== 'verify' && mode !== 'forgot' && (
-          <div className="relative">
+          <label className="auth-field auth-password-field">
             <input
               type={showPw ? 'text' : 'password'}
-              placeholder="Password (min 8 characters)"
+              placeholder=" "
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 pr-10 text-sm"
+              onFocus={() => setActiveField('password')}
+              onBlur={() => setActiveField(null)}
               minLength={8}
               required
             />
-            <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-2.5 text-zinc-400" aria-label="Toggle password visibility">
+            <span>Password (min 8 characters)</span>
+            {password.length >= 8 && <Check className="auth-valid-check auth-password-check" aria-label="Valid" />}
+            <button type="button" onClick={() => setShowPw(!showPw)} className="auth-password-toggle" aria-label="Toggle password visibility">
               {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>
-          </div>
+          </label>
           )}
          
           {mode === 'register' && (
@@ -184,19 +279,20 @@ useEffect(() => {
             </label>
           )}
 
-          <button type="submit" disabled={loading} className="w-full py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 font-medium text-sm disabled:opacity-50">
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify email' : mode === 'forgot' ? 'Send reset token' : 'Reset password'}
+          <button type="submit" disabled={loading} className={`auth-submit ${submitSuccess ? 'is-success' : ''}`}>
+            {loading ? <><LoaderCircle className="auth-spinner" /> Please wait...</> : submitSuccess ? <><Check /> Success</> : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify email' : mode === 'forgot' ? 'Send reset token' : 'Reset password'}
           </button>
         </form>
 
-        <div className="mt-4 text-center text-xs text-zinc-400">
+        <div className="auth-mode-switch">
           {mode === 'login' ? (
-            <>New to Jobora? <button onClick={() => setMode('register')} className="text-purple-400 hover:underline">Create an account</button></>
+            <>New to Jobora? <button onClick={() => setMode('register')} className="auth-mode-link">Create an account</button></>
           ) : (
-            <>Already have an account? <button onClick={() => setMode('login')} className="text-purple-400 hover:underline">Sign in</button></>
+            <>Already have an account? <button onClick={() => setMode('login')} className="auth-mode-link">Sign in</button></>
           )}
         </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

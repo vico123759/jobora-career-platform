@@ -2,6 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --jobora-bg: #0A0F0D;
+  --jobora-accent: #3DFFB0;
+  --jobora-secondary-text: #9AA7A1;
+  --jobora-card: rgba(255, 255, 255, 0.05);
+  --jobora-error: #FF6B6B;
+  --jobora-motion-fast: 250ms;
+  --jobora-motion-standard: 320ms;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--jobora-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .auth-mascot,
+  .auth-lamp-shade,
+  .auth-confetti,
+  .auth-heading-wrap,
+  .auth-form,
+  .jobora-logo::after,
+  .jobora-account-menu,
+  .jobora-mobile-menu,
+  .jobora-mobile-menu a {
+    animation: none !important;
+  }
+}
+
 @media print {
   aside, header, .no-print {
     display: none !important;
