@@ -40,7 +40,10 @@
 .study-drawer-header h2,.study-modal-header h2 { color:#f5fff9; font-size:1.2rem; font-weight:750; }
 .study-drawer-header button,.study-modal-header button { color:#87958f; }
 .study-drawer-header button svg,.study-modal-header button svg { width:1.35rem; }
-.study-drawer-scroll { height:calc(100% - 74px); overflow-y:auto; padding:1.25rem; }
+.study-drawer-toolbar { display:flex; gap:.5rem; border-bottom:1px solid rgba(61,255,176,.16); padding:.55rem 1.25rem; }
+.study-drawer-toolbar button { display:inline-flex; align-items:center; gap:.35rem; border:1px solid rgba(61,255,176,.25); border-radius:.55rem; background:rgba(61,255,176,.07); color:#cbffe8; padding:.45rem .55rem; font-size:.72rem; }
+.study-drawer-toolbar svg { width:.9rem; }
+.study-drawer-scroll { height:calc(100% - 122px); overflow-y:auto; padding:1.25rem; }
 .study-complete { margin:1.25rem 0; }
 .study-ai-panel { border:1px solid rgba(61,255,176,.22); border-radius:.85rem; background:rgba(61,255,176,.055); padding:1rem; }
 .study-ai-panel h3 { color:#3DFFB0; font-weight:750; }
@@ -53,6 +56,8 @@
 .study-modal { width:min(720px,100%); max-height:92vh; overflow-y:auto; border:1px solid rgba(61,255,176,.28); border-radius:1rem; background:#0A0F0D; box-shadow:0 30px 90px rgba(0,0,0,.62); }
 .study-question { display:grid; gap:.55rem; border-bottom:1px solid rgba(154,167,161,.12); padding:1rem 1.25rem; }
 .study-question label { display:flex; gap:.5rem; color:#b9c8c1; font-size:.85rem; }
+.quiz-explanation { border-left:3px solid #ffb450; background:rgba(255,180,80,.08); color:#d9cbb8; padding:.55rem .7rem; font-size:.78rem; }
+.quiz-explanation strong { color:#ffca86; }
 .quiz-result { display:flex; align-items:center; gap:.7rem; margin:1rem 1.25rem 0; border:1px solid rgba(255,180,80,.45); border-radius:.65rem; background:rgba(255,180,80,.08); padding:.75rem; }
 .quiz-result.passed { border-color:rgba(61,255,176,.45); background:rgba(61,255,176,.08); }
 .quiz-result strong { color:#3DFFB0; font-size:1.2rem; }
@@ -66,7 +71,8 @@
 .performance-modal > h3,.performance-analysis,.performance-topics,.performance-scores { margin-inline:1.25rem; }
 .performance-modal > h3 { margin-top:.8rem; color:#f5fff9; }
 .performance-topics,.performance-scores { display:grid; gap:.35rem; margin-top:.45rem; }
-.performance-topics div,.performance-scores div { display:flex; justify-content:space-between; gap:1rem; border-bottom:1px solid rgba(154,167,161,.12); padding:.45rem 0; font-size:.78rem; }
+.performance-topics button,.performance-scores div { display:flex; justify-content:space-between; gap:1rem; width:100%; border-bottom:1px solid rgba(154,167,161,.12); padding:.45rem 0; font-size:.78rem; text-align:left; color:#dce7e2; }
+.performance-topics button:hover { color:#3DFFB0; }
 .performance-topics strong.complete { color:#3DFFB0; }
 .performance-scores strong { color:#3DFFB0; }
 .performance-analysis { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; margin-top:1rem; }
@@ -91,4 +97,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .study-workspace * { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+
+@media print {
+  body * { visibility:hidden !important; }
+  .study-drawer,.study-drawer * { visibility:visible !important; }
+  .study-drawer { position:absolute !important; inset:0 !important; width:100% !important; height:auto !important; border:0 !important; background:white !important; color:#111 !important; box-shadow:none !important; }
+  .study-drawer-header,.study-drawer-toolbar { display:none !important; }
+  .study-drawer-scroll { height:auto !important; overflow:visible !important; padding:1rem !important; }
+  .study-drawer .markdown-renderer { color:#111 !important; }
+  .study-drawer .markdown-renderer h1,.study-drawer .markdown-renderer h2,.study-drawer .markdown-renderer h3,.study-drawer .markdown-renderer strong { color:#111 !important; }
+  .study-drawer-backdrop { position:absolute !important; background:white !important; }
+  .study-ai-panel,.study-complete { display:none !important; }
 }

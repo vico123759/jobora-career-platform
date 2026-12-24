@@ -1,67 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, apiStream } from '../lib/api';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
-import { Award, BarChart3, BookOpen, CheckCircle2, ChevronRight, LockKeyhole, RotateCcw, Send, Target, X } from 'lucide-react';
+import { SOFTWARE_ENGINEERING_COURSE, TRACKS } from '../data/softwareEngineeringCurriculum';
+import type { CurriculumTrack, CurriculumLesson } from '../data/softwareEngineeringCurriculum';
+import { Award, BarChart3, BookOpen, CheckCircle2, ChevronRight, Clipboard, LockKeyhole, Printer, RotateCcw, Send, Target, X } from 'lucide-react';
 import './StudyPage.css';
-
-type Lesson = { slug: string; title: string; content: string };
-type QuizQuestion = { id: string; prompt: string; type: 'mcq'; options: string[]; answer: string } | { id: string; prompt: string; type: 'short'; keywords: string[] };
-type Track = { name: string; description: string; lessons: Lesson[]; quiz: QuizQuestion[] };
-
-const TRACKS: Track[] = [
-  {
-    name: 'SQL & PostgreSQL',
-    description: 'Relational modeling, querying, transactions, and PostgreSQL fundamentals.',
-    lessons: [
-      { slug: 'sql-joins', title: 'Joins and relationships', content: '## Joining relational data\n\nJoins combine rows from related tables using a join condition.\n\n- `INNER JOIN` returns matching rows from both tables.\n- `LEFT JOIN` keeps every left row and nullable unmatched right values.\n- `FULL JOIN` includes unmatched rows from both sides.\n\n```sql\nSELECT c.name, o.created_at\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id;\n```\n\nUse a join only when the tables have a clear relationship, and qualify columns to avoid ambiguity.' },
-      { slug: 'pg-transactions', title: 'Transactions and ACID', content: '## PostgreSQL transactions\n\nA transaction groups statements into an atomic unit of work.\n\n| Property | Meaning |\n| --- | --- |\n| Atomicity | All changes commit or roll back together |\n| Consistency | Valid constraints remain satisfied |\n| Isolation | Concurrent transactions are controlled |\n| Durability | Committed changes survive failure |\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nUPDATE accounts SET balance = balance + 100 WHERE id = 2;\nCOMMIT;\n```\n\nUse transactions for multi-statement operations that must succeed or fail together.' },
-    ],
-    quiz: [
-      { id: 'q1', prompt: 'Which join keeps all rows from the left table?', type: 'mcq', options: ['INNER JOIN', 'LEFT JOIN', 'CROSS JOIN'], answer: 'LEFT JOIN' },
-      { id: 'q2', prompt: 'Which isolation property prevents readers and writers from seeing inconsistent intermediate results?', type: 'mcq', options: ['Isolation', 'Durability', 'Atomicity'], answer: 'Isolation' },
-      { id: 'q3', prompt: 'Briefly explain why a bank transfer should use a transaction.', type: 'short', keywords: ['atomic', 'rollback', 'together', 'commit'] },
-    ],
-  },
-  {
-    name: 'Backend & APIs',
-    description: 'REST design, authentication, dependencies, and robust service boundaries.',
-    lessons: [
-      { slug: 'rest-design', title: 'RESTful API design', content: '## REST API design\n\nREST resources should have stable URLs and use HTTP methods consistently.\n\n- `GET /users` lists users.\n- `POST /users` creates a user.\n- `PATCH /users/{id}` applies a partial update.\n- `DELETE /users/{id}` removes a resource.\n\nUse status codes that describe the outcome: `200`, `201`, `400`, `401`, `403`, `404`, and `500` should not be used interchangeably.\n\n### Error shape\n\n```json\n{ \"detail\": \"User not found\" }\n```\n\nKeep schemas predictable and avoid encoding operations as unrelated resource names.' },
-      { slug: 'jwt-auth', title: 'Authentication boundaries', content: '## JWT authentication\n\nAuthentication establishes identity; authorization decides what that identity may do.\n\n1. Verify credentials securely.\n2. Issue a short-lived signed token with an audience and expiry.\n3. Validate signature, expiry, issuer, and audience on protected requests.\n4. Apply resource-level authorization.\n\n### Security checklist\n\n- Never store passwords as plain text; use bcrypt or Argon2.\n- Keep secrets server-side.\n- Prefer secure, appropriately scoped cookies or a documented token strategy.\n- Fail closed when authorization cannot be determined.' },
-    ],
-    quiz: [
-      { id: 'q1', prompt: 'Which method should be used to create a new user resource?', type: 'mcq', options: ['GET', 'POST', 'DELETE'], answer: 'POST' },
-      { id: 'q2', prompt: 'What does authorization determine?', type: 'mcq', options: ['Who the caller is', 'What the caller may do', 'Where the server runs'], answer: 'What the caller may do' },
-      { id: 'q3', prompt: 'Name one important JWT validation or security concern.', type: 'short', keywords: ['expiry', 'expiration', 'signature', 'audience', 'issuer', 'secret'] },
-    ],
-  },
-  {
-    name: 'Frontend & React',
-    description: 'TypeScript, component state, effects, and accessible interfaces.',
-    lessons: [
-      { slug: 'react-hooks', title: 'React state and effects', content: '## State and effects\n\nState represents information that changes a rendered UI. Derive values when possible instead of duplicating state.\n\n```tsx\nconst [query, setQuery] = useState(\"\");\nconst filtered = items.filter((item) => item.includes(query));\n```\n\nUse `useEffect` for synchronization with systems outside React, such as subscriptions or browser APIs. Include every dependency used by the effect and clean up resources.\n\nPrefer focused components and custom hooks when logic is reused across views.' },
-      { slug: 'ts-types', title: 'TypeScript types and interfaces', content: '## TypeScript modeling\n\nUse types and interfaces to make component and API boundaries explicit.\n\n```ts\ninterface User {\n  id: number;\n  email: string;\n}\n\ntype UpdateUser = Partial<User>;\n```\n\n- **Type unions** model alternatives.\n- **Generics** preserve relationships between input and output types.\n- **Unknown** is safer than `any` for unvalidated external data.\n\nValidate runtime boundaries even when a TypeScript interface describes the expected shape.' },
-    ],
-    quiz: [
-      { id: 'q1', prompt: 'Which React hook is appropriate for external synchronization?', type: 'mcq', options: ['useEffect', 'useId', 'useState'], answer: 'useEffect' },
-      { id: 'q2', prompt: 'Which type is safer for unvalidated external data than any?', type: 'mcq', options: ['unknown', 'never', 'void'], answer: 'unknown' },
-      { id: 'q3', prompt: 'Explain briefly why runtime validation can matter in TypeScript applications.', type: 'short', keywords: ['runtime', 'external', 'api', 'network', 'shape', 'validate'] },
-    ],
-  },
-  {
-    name: 'DevOps & Security',
-    description: 'Git workflows, containers, CI, secure configuration, and operations.',
-    lessons: [
-      { slug: 'containers-ci', title: 'Containers and CI', content: '## Containers and continuous integration\n\nContainers package application code and dependencies for repeatable execution.\n\n```yaml\nservices:\n  app:\n    build: .\n    ports:\n      - \"3000:3000\"\n```\n\nA CI pipeline should validate code consistently on every change: install dependencies, run focused tests, lint or type-check, build, and publish an artifact only after gates pass.\n\n### Operations\n\n- Use immutable artifacts.\n- Keep environment-specific configuration out of images.\n- Prefer least-privilege service accounts.' },
-      { slug: 'secure-config', title: 'Secure configuration', content: '## Secrets and threat reduction\n\nSecurity configuration should follow least privilege and fail closed.\n\n- Inject secrets at runtime instead of committing them.\n- Restrict network paths and access policies.\n- Pin critical dependencies and monitor vulnerabilities.\n- Add authentication, authorization, and audit logs to sensitive operations.\n\n### Example\n\nNever place credentials in a Dockerfile or source repository. Provide them through a secret manager or approved runtime environment.' },
-    ],
-    quiz: [
-      { id: 'q1', prompt: 'Where should production secrets normally be injected?', type: 'mcq', options: ['Source repository', 'Runtime secret/configuration system', 'Dockerfile'], answer: 'Runtime secret/configuration system' },
-      { id: 'q2', prompt: 'What should a CI pipeline normally do before publishing?', type: 'mcq', options: ['Run validation gates', 'Disable tests', 'Delete the artifact'], answer: 'Run validation gates' },
-      { id: 'q3', prompt: 'State one benefit of least-privilege access.', type: 'short', keywords: ['limit', 'reduce', 'damage', 'scope', 'permissions', 'blast'] },
-    ],
-  },
-];
 
 const LOCAL_KEY = 'jobora-study-workspace';
 
@@ -73,8 +16,8 @@ export function StudyPage() {
     try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}').quizScores || {}; } catch { return {}; }
   });
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [activeLesson, setActiveLesson] = useState<{ track: Track; lesson: Lesson } | null>(null);
-  const [quizTrack, setQuizTrack] = useState<Track | null>(null);
+  const [activeLesson, setActiveLesson] = useState<{ track: CurriculumTrack; lesson: CurriculumLesson } | null>(null);
+  const [quizTrack, setQuizTrack] = useState<CurriculumTrack | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [quizResult, setQuizResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [showPerformance, setShowPerformance] = useState(false);
@@ -99,23 +42,22 @@ export function StudyPage() {
         setQuizScores(mergedScores);
       })
       .catch(() => {});
-    // Load once; local state is the fallback.
+    // Load once; API progress is merged with the safe local fallback.
     // eslint-disable-next-line react-hooks/exhaustive-hooks
   }, []);
 
   const trackUnlocked = (index: number) => index === 0 || (quizScores[TRACKS[index - 1].name] ?? 0) >= 60;
-  const trackTopicsComplete = (track: Track) => track.lessons.every((lesson) => completed[lesson.slug]);
-  const completedTopics = Object.keys(completed).filter((key) => completed[key]).length;
+  const trackTopicsComplete = (track: CurriculumTrack) => track.lessons.every((lesson) => completed[lesson.slug]);
+  const completedTopics = Object.values(completed).filter(Boolean).length;
   const totalTopics = TRACKS.reduce((sum, track) => sum + track.lessons.length, 0);
   const totalProgress = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
-
   const strongest = useMemo(() => TRACKS.filter((track) => (quizScores[track.name] ?? 0) >= 80).map((track) => track.name), [quizScores]);
   const reviewTracks = useMemo(() => TRACKS.filter((track) => {
     const score = quizScores[track.name];
     return (score !== undefined && score < 80) || track.lessons.some((lesson) => !completed[lesson.slug]);
   }).map((track) => track.name), [completed, quizScores]);
 
-  const markComplete = async (track: Track, lesson: Lesson) => {
+  const markComplete = async (track: CurriculumTrack, lesson: CurriculumLesson) => {
     setCompleted((prev) => ({ ...prev, [lesson.slug]: true }));
     try {
       await apiFetch('/study/progress', { method: 'POST', body: JSON.stringify({ subject: track.name, lesson_slug: lesson.slug, completed: true }) });
@@ -125,7 +67,7 @@ export function StudyPage() {
     }
   };
 
-  const openQuiz = (track: Track) => {
+  const openQuiz = (track: CurriculumTrack) => {
     setQuizTrack(track);
     setAnswers({});
     setQuizResult(null);
@@ -158,13 +100,23 @@ export function StudyPage() {
     if (!activeLesson || !question.trim()) return;
     setAiLoading(true);
     setAiAnswer('');
-    const prompt = `Topic: ${activeLesson.track.name} — ${activeLesson.lesson.title}\nLesson context:\n${activeLesson.lesson.content}\n\nQuestion: ${question.trim()}`;
+    const prompt = `Course: ${SOFTWARE_ENGINEERING_COURSE}\nStage: ${activeLesson.track.name}\nTopic: ${activeLesson.lesson.title}\nLesson summary: ${activeLesson.lesson.summary}\nLesson context:\n${activeLesson.lesson.content}\n\nQuestion: ${question.trim()}`;
     try {
       await apiStream('/ai/chat', { message: prompt, mode: 'study', history: [], stream: true }, (text) => setAiAnswer((prev) => prev + text));
     } catch (err: any) {
       setAiAnswer(`AI unavailable: ${err.message}`);
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const copyNotes = async () => {
+    if (!activeLesson) return;
+    try {
+      await navigator.clipboard.writeText(activeLesson.lesson.content);
+      setStatusMsg('Lesson notes copied.');
+    } catch {
+      setStatusMsg('Clipboard unavailable. Use Printable Study View.');
     }
   };
 
@@ -179,8 +131,8 @@ export function StudyPage() {
     <div className="study-workspace">
       <header className="study-header">
         <div>
-          <h1><BookOpen /> Tech Study Workspace</h1>
-          <p>Technical learning tracks with guided lessons, stage assessments, and mastery gates.</p>
+          <h1><BookOpen /> Software Engineering Study Workspace</h1>
+          <p>{SOFTWARE_ENGINEERING_COURSE}: beginner foundations through production systems.</p>
         </div>
         <button type="button" className="study-performance-button" onClick={() => setShowPerformance(true)}><BarChart3 /> Performance</button>
       </header>
@@ -200,7 +152,7 @@ export function StudyPage() {
           return (
             <article key={track.name} className={`study-track ${unlocked ? '' : 'is-locked'}`}>
               <div className="study-track-heading">
-                <div><span>Stage {index + 1}</span><h2>{track.name}</h2></div>
+                <div><span>Stage {index === 0 ? '0' : index}</span><h2>{track.name}</h2></div>
                 {!unlocked && <LockKeyhole aria-label="Locked" />}
               </div>
               <p>{track.description}</p>
@@ -216,7 +168,7 @@ export function StudyPage() {
                 {topicsComplete && unlocked ? (
                   <button type="button" onClick={() => openQuiz(track)} className="study-assessment"><Award /> {score === undefined ? 'Take Stage Assessment' : `Retake Assessment · ${score}%`}</button>
                 ) : (
-                  <span>{unlocked ? 'Complete both topics to unlock assessment' : 'Complete the previous stage assessment'}</span>
+                  <span>{unlocked ? 'Complete every topic to unlock assessment' : 'Complete the previous stage assessment'}</span>
                 )}
               </div>
             </article>
@@ -231,6 +183,10 @@ export function StudyPage() {
               <div><small>{activeLesson.track.name}</small><h2>{activeLesson.lesson.title}</h2></div>
               <button type="button" onClick={() => setActiveLesson(null)} aria-label="Close study room"><X /></button>
             </div>
+            <div className="study-drawer-toolbar">
+              <button type="button" onClick={copyNotes}><Clipboard /> Copy Notes</button>
+              <button type="button" onClick={() => window.print()}><Printer /> Printable Study View</button>
+            </div>
             <div className="study-drawer-scroll">
               <MarkdownRenderer content={activeLesson.lesson.content} />
               <button type="button" className="study-complete" onClick={() => markComplete(activeLesson.track, activeLesson.lesson)}>
@@ -238,9 +194,9 @@ export function StudyPage() {
               </button>
               <section className="study-ai-panel">
                 <h3>Ask AI about this topic</h3>
-                <p>Questions are scoped to {activeLesson.track.name} — {activeLesson.lesson.title}.</p>
+                <p>Scoped to {SOFTWARE_ENGINEERING_COURSE} · {activeLesson.track.name} · {activeLesson.lesson.title}.</p>
                 <form onSubmit={askTopic}>
-                  <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask for an explanation or example..." />
+                  <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask for an explanation or exam example..." />
                   <button type="submit" disabled={aiLoading || !question.trim()}><Send /> {aiLoading ? 'Thinking...' : 'Ask AI'}</button>
                 </form>
                 {aiAnswer && <MarkdownRenderer content={aiAnswer} />}
@@ -254,16 +210,21 @@ export function StudyPage() {
         <div className="study-modal-backdrop" role="dialog" aria-modal="true" aria-label={`${quizTrack.name} assessment`}>
           <div className="study-modal">
             <div className="study-modal-header"><div><small>Stage Assessment</small><h2>{quizTrack.name}</h2></div><button type="button" onClick={() => setQuizTrack(null)} aria-label="Close assessment"><X /></button></div>
-            {quizTrack.quiz.map((item, index) => (
-              <div className="study-question" key={item.id}>
-                <strong>{index + 1}. {item.prompt}</strong>
-                {item.type === 'mcq' ? item.options.map((option) => (
-                  <label key={option}><input type="radio" name={item.id} value={option} checked={answers[item.id] === option} onChange={(event) => setAnswers((prev) => ({ ...prev, [item.id]: event.target.value }))} /> {option}</label>
-                )) : (
-                  <textarea value={answers[item.id] || ''} onChange={(event) => setAnswers((prev) => ({ ...prev, [item.id]: event.target.value }))} placeholder="Write a short answer..." />
-                )}
-              </div>
-            ))}
+            {quizTrack.quiz.map((item, index) => {
+              const answer = (answers[item.id] || '').trim();
+              const correct = item.type === 'mcq' ? answer === item.answer : item.keywords.some((keyword) => answer.toLowerCase().includes(keyword));
+              return (
+                <div className="study-question" key={item.id}>
+                  <strong>{index + 1}. {item.prompt}</strong>
+                  {item.type === 'mcq' ? item.options.map((option) => (
+                    <label key={option}><input type="radio" name={item.id} value={option} checked={answers[item.id] === option} onChange={(event) => setAnswers((prev) => ({ ...prev, [item.id]: event.target.value }))} /> {option}</label>
+                  )) : (
+                    <textarea value={answers[item.id] || ''} onChange={(event) => setAnswers((prev) => ({ ...prev, [item.id]: event.target.value }))} placeholder="Write a short or scenario answer..." />
+                  )}
+                  {quizResult && !correct && <div className="quiz-explanation"><strong>Why it was not correct:</strong> {item.explanation}</div>}
+                </div>
+              );
+            })}
             {quizResult && <div className={quizResult.passed ? 'quiz-result passed' : 'quiz-result'}><strong>{quizResult.score}%</strong><span>{quizResult.passed ? 'Stage passed. Next stage unlocked.' : 'Below the 60% mastery gate. Review weak topics or retake.'}</span></div>}
             <div className="study-modal-actions">
               {quizResult ? <button type="button" onClick={() => { setAnswers({}); setQuizResult(null); }}><RotateCcw /> Retake Quiz</button> : <button type="button" onClick={submitQuiz}>Submit Assessment</button>}
@@ -284,7 +245,7 @@ export function StudyPage() {
             <h3>Topics</h3>
             <div className="performance-topics">
               {TRACKS.flatMap((track) => track.lessons.map((lesson) => (
-                <div key={lesson.slug}><span>{lesson.title}</span><strong className={completed[lesson.slug] ? 'complete' : ''}>{completed[lesson.slug] ? 'Completed' : 'Not completed'}</strong></div>
+                <button type="button" key={lesson.slug} onClick={() => { setActiveLesson({ track, lesson }); setShowPerformance(false); }}><span>{lesson.title}</span><strong className={completed[lesson.slug] ? 'complete' : ''}>{completed[lesson.slug] ? 'Completed' : 'Not completed'}</strong></button>
               )))}
             </div>
             <h3>Stage scores</h3>
