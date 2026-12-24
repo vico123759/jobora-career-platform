@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import random
+import time
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -213,7 +214,14 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
             contents.append({"role": role, "parts": [{"text": text}]})
     contents.append({"role": "user", "parts": [{"text": payload.message.strip()}]})
 
-    request_body = {"system_instruction": {"parts": [{"text": system_prompt}]}, "contents": contents}
+    request_body = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": contents,
+        "generationConfig": {
+            "maxOutputTokens": 2000,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
+    }
     timeout = httpx.Timeout(60.0, connect=10.0)
 
     def provider_error(resp: httpx.Response) -> tuple[str, str]:
@@ -255,6 +263,8 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
 
     if payload.stream:
         async def event_stream():
+            started_at = time.perf_counter()
+            finish_reason = None
             async with httpx.AsyncClient(timeout=timeout) as client:
                 try:
                     resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body, stream=True)
@@ -276,14 +286,18 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
                     try:
                         provider_data = json.loads(data)
                         candidates = provider_data.get("candidates", [])
+                        if candidates and candidates[0].get("finishReason"):
+                            finish_reason = candidates[0].get("finishReason")
                         parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
                         text = "".join(part.get("text", "") for part in parts)
                         if text:
                             yield f"data: {json.dumps({'text': text})}\n\n"
                     except (json.JSONDecodeError, IndexError, AttributeError):
                         continue
+                logger.info("Gemini stream latency_ms=%.1f model=%s finish_reason=%s", (time.perf_counter() - started_at) * 1000, selected_model, finish_reason or "UNKNOWN")
         return StreamingResponse(event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+    started_at = time.perf_counter()
     async with httpx.AsyncClient(timeout=timeout) as client:
         try:
             resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body)
@@ -293,8 +307,10 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
         code, message = gemini_provider_error(resp)
         status = resp.status_code if resp.status_code in (429, 503) else 502
         raise HTTPException(status_code=status, detail=gemini_structured_error(status, code, message, status in (429, 503)))
-    logger.info("Gemini request answered by model=%s status=200", selected_model)
-    candidates = resp.json().get("candidates", [])
+    response_data = resp.json()
+    candidates = response_data.get("candidates", [])
+    finish_reason = candidates[0].get("finishReason") if candidates else None
+    logger.info("Gemini request latency_ms=%.1f model=%s finish_reason=%s status=200", (time.perf_counter() - started_at) * 1000, selected_model, finish_reason or "UNKNOWN")
     parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
     reply = "".join(part.get("text", "") for part in parts)
     return {"reply": reply or "No response text returned.", "mode": payload.mode}
@@ -311,7 +327,12 @@ async def run_deep_research(payload: ResearchRequest, current_user: User = Depen
     request_body = {
         "system_instruction": {"parts": [{"text": "Produce a structured career/company research brief with Executive Summary, Key Findings, Risks/Opportunities, and clearly note any unverified facts. Do NOT invent URLs or citations."}]},
         "contents": [{"role": "user", "parts": [{"text": payload.query}]}],
+        "generationConfig": {
+            "maxOutputTokens": 2000,
+            "thinkingConfig": {"thinkingBudget": 1024},
+        },
     }
+    started_at = time.perf_counter()
     async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=10.0)) as client:
         try:
             resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body)
@@ -321,8 +342,10 @@ async def run_deep_research(payload: ResearchRequest, current_user: User = Depen
         code, message = gemini_provider_error(resp)
         status = resp.status_code if resp.status_code in (429, 503) else 502
         raise HTTPException(status_code=status, detail=gemini_structured_error(status, code, message, status in (429, 503)))
-    logger.info("Gemini research answered by model=%s status=200", selected_model)
-    candidates = resp.json().get("candidates", [])
+    response_data = resp.json()
+    candidates = response_data.get("candidates", [])
+    finish_reason = candidates[0].get("finishReason") if candidates else None
+    logger.info("Gemini research latency_ms=%.1f model=%s finish_reason=%s status=200", (time.perf_counter() - started_at) * 1000, selected_model, finish_reason or "UNKNOWN")
     parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
     summary = "".join(part.get("text", "") for part in parts)
     report = ResearchReport(user_id=current_user.id, query=payload.query, status="completed", summary=summary, sources=[])
