@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, apiFetch, apiStream } from '../lib/api';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
 interface Report { id: number; query: string; status: string; summary?: string; created_at: string; }
 
@@ -47,7 +48,7 @@ export function DeepResearchPage() {
         {reports.map((r) => (
           <div key={r.id} className="p-5 rounded-xl bg-[#191922] border border-zinc-800">
             <div className="font-semibold text-purple-300">{r.query}</div>
-            <div className="text-sm text-zinc-200 whitespace-pre-wrap mt-2">{r.summary}</div>
+            <div className="mt-2"><MarkdownRenderer content={r.summary || ''} /></div>
           </div>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, apiStream } from '../lib/api';
 import { Send, Sparkles, Copy, Check } from 'lucide-react';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import './JoboraAIPage.css';
 
 const MODES = [
@@ -151,7 +152,7 @@ export function JoboraAIPage() {
             m.role === 'error' ? 'jobora-ai-message-error' :
             'jobora-ai-message-assistant'
           }`}>
-            <div className="whitespace-pre-wrap">{m.text}</div>
+            {m.role === 'assistant' ? <MarkdownRenderer content={m.text} /> : <div>{m.text}</div>}
             {m.role === 'assistant' && (
               <button onClick={() => copyText(m.text, i)} className="jobora-ai-copy absolute top-2 right-2" aria-label="Copy response">
                 {copiedIdx === i ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}

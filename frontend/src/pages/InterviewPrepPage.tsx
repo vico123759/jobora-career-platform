@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError, apiFetch } from '../lib/api';
 import { Mic, MessageSquare } from 'lucide-react';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
 const TRACKS = ['Screening Interview', 'Technical Backend (SQL/Python)', 'System Design', 'Behavioural (STAR)'];
 
@@ -58,8 +59,8 @@ export function InterviewPrepPage() {
         </button>
       </form>
       {feedback && (
-        <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200 whitespace-pre-wrap">
-          <div>{feedback}</div>
+        <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200">
+          <MarkdownRenderer content={feedback} />
           {canRetry && <button type="button" onClick={(e) => askFeedback(e as unknown as React.FormEvent)} disabled={loading} className="mt-3 px-3 py-1.5 rounded border border-zinc-600 text-xs">Retry</button>}
         </div>
       )}

@@ -56,9 +56,21 @@
   background: rgba(10,15,13,.72);
   border: 1px solid rgba(154,167,161,.18);
   color: #dce7e2;
+  padding-right: 3.25rem !important;
 }
 .jobora-ai-message-error { background: rgba(255,107,107,.12); border: 1px solid rgba(255,107,107,.5); color: #ffcaca; }
-.jobora-ai-copy { color: #82908a; }
+.jobora-ai-copy {
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid rgba(61,255,176,.22);
+  border-radius: 0.55rem;
+  background: rgba(10,15,13,.92);
+  color: #82908a;
+}
 .jobora-ai-copy:hover { color: var(--jobora-accent); }
 .jobora-ai-thinking { color: var(--jobora-accent); }
 
