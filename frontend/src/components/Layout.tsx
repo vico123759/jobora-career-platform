@@ -92,7 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="jobora-layout min-h-screen flex bg-zinc-50 dark:bg-[#111116] text-zinc-900 dark:text-zinc-100">
+    <div className="jobora-layout min-h-screen flex text-zinc-100">
       <aside className="jobora-sidebar hidden md:flex md:w-64 md:flex-col p-4 sticky top-0 h-screen">
         <Link to="/" className="jobora-logo text-2xl font-bold tracking-tight mb-6">Jobora</Link>
         <nav className="flex-1 space-y-1 overflow-y-auto">
@@ -181,7 +181,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="no-print fixed bottom-5 right-5 p-3 rounded-full bg-purple-600 text-white shadow-lg hover:bg-purple-500"
+          className="jobora-back-to-top no-print fixed bottom-5 right-5 p-3 rounded-full"
           aria-label="Back to top"
         >
           <ArrowUp className="w-4 h-4" />
@@ -192,7 +192,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <span>We use essential cookies to run Jobora. Optional analytics are disabled until you consent.</span>
             <div className="flex gap-2 shrink-0">
               <button onClick={() => { localStorage.setItem('jobora_cookie', '1'); setCookieDismissed(true); }} className="px-3 py-1.5 rounded bg-zinc-700 hover:bg-zinc-600">Reject optional</button>
-              <button onClick={() => { localStorage.setItem('jobora_cookie', '1'); setCookieDismissed(true); }} className="px-3 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-white">Accept all</button>
+              <button onClick={() => { localStorage.setItem('jobora_cookie', '1'); setCookieDismissed(true); }} className="jobora-cookie-accept px-3 py-1.5 rounded">Accept all</button>
             </div>
           </div>
         )}

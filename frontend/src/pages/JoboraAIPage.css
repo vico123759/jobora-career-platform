@@ -1,0 +1,119 @@
+/* Jobora AI — dark glass mint theme */
+.jobora-ai-page {
+  height: calc(100vh - 140px);
+  min-height: 34rem;
+  color: #eef8f3;
+}
+
+.jobora-ai-header h1,
+.jobora-ai-header p,
+.jobora-ai-modes,
+.jobora-ai-chat,
+.jobora-ai-composer { position: relative; }
+
+.jobora-ai-header h1 { color: #f5fff9; }
+.jobora-ai-header h1 svg { color: var(--jobora-accent); filter: drop-shadow(0 0 8px rgba(61,255,176,.32)); }
+.jobora-ai-header p { color: var(--jobora-secondary-text); }
+
+.jobora-ai-modes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.jobora-ai-mode {
+  border: 1px solid rgba(154,167,161,.22);
+  border-radius: 999px;
+  background: rgba(255,255,255,.035);
+  color: #bdc8c3;
+  padding: .45rem .75rem;
+  font-size: .75rem;
+  font-weight: 600;
+  transition: transform 220ms ease, background 220ms ease, border-color 220ms ease, color 220ms ease, box-shadow 220ms ease;
+}
+.jobora-ai-mode:hover { transform: translateY(-1px); border-color: rgba(61,255,176,.38); color: #effff8; }
+.jobora-ai-mode.is-active {
+  border-color: rgba(61,255,176,.72);
+  background: rgba(61,255,176,.16);
+  color: #07110d;
+  background: var(--jobora-accent);
+  box-shadow: 0 0 18px rgba(61,255,176,.22);
+}
+
+.jobora-ai-chat {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid rgba(61,255,176,.18);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.025));
+  box-shadow: inset 0 1px rgba(255,255,255,.035), 0 22px 60px rgba(0,0,0,.22);
+  backdrop-filter: blur(18px);
+}
+.jobora-ai-empty { color: #82908a; }
+.jobora-ai-message { border-radius: .85rem; max-width: 48rem; }
+.jobora-ai-message-user {
+  margin-left: auto;
+  background: var(--jobora-accent);
+  color: #07110d;
+  box-shadow: 0 8px 24px rgba(61,255,176,.16);
+}
+.jobora-ai-message-assistant {
+  background: rgba(10,15,13,.72);
+  border: 1px solid rgba(154,167,161,.18);
+  color: #dce7e2;
+}
+.jobora-ai-message-error { background: rgba(255,107,107,.12); border: 1px solid rgba(255,107,107,.5); color: #ffcaca; }
+.jobora-ai-copy { color: #82908a; }
+.jobora-ai-copy:hover { color: var(--jobora-accent); }
+.jobora-ai-thinking { color: var(--jobora-accent); }
+
+.jobora-ai-composer {
+  display: flex;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding: .45rem;
+  border: 1px solid rgba(61,255,176,.22);
+  border-radius: 1rem;
+  background: rgba(255,255,255,.045);
+  box-shadow: 0 12px 35px rgba(0,0,0,.24);
+  backdrop-filter: blur(18px);
+}
+.jobora-ai-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f2faf6;
+  padding: .7rem .75rem;
+}
+.jobora-ai-input::placeholder { color: #75827d; }
+.jobora-ai-input:focus-visible { outline: 2px solid rgba(61,255,176,.8); outline-offset: 1px; border-radius: .65rem; }
+.jobora-ai-send {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  border: 1px solid rgba(61,255,176,.7);
+  border-radius: .75rem;
+  background: var(--jobora-accent);
+  color: #07110d;
+  padding: .7rem 1.1rem;
+  font-weight: 750;
+  box-shadow: 0 0 20px rgba(61,255,176,.18);
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+.jobora-ai-send:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 26px rgba(61,255,176,.34); }
+.jobora-ai-send:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.jobora-ai-send:disabled { opacity: .55; }
+
+.jobora-ai-busy { border-color: rgba(61,255,176,.3) !important; background: rgba(61,255,176,.09) !important; color: #cbffe8 !important; }
+.jobora-ai-busy button { border-color: rgba(61,255,176,.45) !important; }
+.jobora-ai-busy button:hover { background: rgba(61,255,176,.12) !important; }
+
+@media (max-width: 640px) {
+  .jobora-ai-page { height: calc(100vh - 118px); min-height: 30rem; }
+  .jobora-ai-composer { align-items: stretch; }
+  .jobora-ai-send { padding-inline: .85rem; }
+  .jobora-ai-send span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobora-ai-mode,
+  .jobora-ai-send,
+  .jobora-ai-thinking { animation: none !important; transition: none !important; }
+}

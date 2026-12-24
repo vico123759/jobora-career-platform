@@ -1,7 +1,24 @@
 /* Step 7: glass navigation shell and active-link treatment. */
 .jobora-layout {
   background: var(--jobora-bg);
+  color: #eef8f3;
 }
+
+.jobora-layout main {
+  background:
+    radial-gradient(circle at 72% 12%, rgba(61,255,176,.045), transparent 24rem),
+    var(--jobora-bg);
+}
+
+.jobora-back-to-top {
+  border: 1px solid rgba(61,255,176,.58);
+  background: var(--jobora-accent);
+  color: #07110d;
+  box-shadow: 0 0 22px rgba(61,255,176,.22);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.jobora-back-to-top:hover { transform: translateY(-2px); box-shadow: 0 0 28px rgba(61,255,176,.38); }
+.jobora-cookie-accept { background: var(--jobora-accent); color: #07110d; font-weight: 700; }
 
 .jobora-sidebar {
   z-index: 35;

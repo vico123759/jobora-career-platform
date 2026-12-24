@@ -7,7 +7,7 @@ export default {
       colors: {
         charcoal: '#111116',
         surface: '#191922',
-        purpleGlow: '#8b5cf6'
+        mintGlow: '#3DFFB0'
       }
     }
   },
