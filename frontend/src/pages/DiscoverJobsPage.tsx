@@ -24,6 +24,10 @@ export function DiscoverJobsPage() {
 
   const search = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!q.trim() && !location.trim()) {
+      setNotice('Enter a job title, company, or location to search.');
+      return;
+    }
     setLoading(true);
     setNotice(null);
     try {

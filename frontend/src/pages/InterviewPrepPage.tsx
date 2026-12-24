@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { ApiError, apiFetch } from '../lib/api';
 import { Mic, MessageSquare } from 'lucide-react';
 
 const TRACKS = ['Screening Interview', 'Technical Backend (SQL/Python)', 'System Design', 'Behavioural (STAR)'];
@@ -10,6 +10,7 @@ export function InterviewPrepPage() {
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [canRetry, setCanRetry] = useState(false);
 
   const askFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,11 +20,13 @@ export function InterviewPrepPage() {
       const prompt = `Conduct a ${track} evaluation for a ${role} role. Candidate response: "${answer}". Score strictly on Strengths, Weaknesses, Technical Accuracy, Communication, and suggest a stronger sample answer.`;
       const res = await apiFetch<{ reply: string }>('/ai/chat', {
         method: 'POST',
-        body: JSON.stringify({ message: answer, mode: 'interview' }),
+        body: JSON.stringify({ message: prompt, mode: 'interview' }),
       });
       setFeedback(res.reply);
+      setCanRetry(false);
     } catch (err: any) {
       setFeedback(`Note: ${err.message}`);
+      setCanRetry(err instanceof ApiError && err.retryable);
     } finally {
       setLoading(false);
     }
@@ -56,7 +59,8 @@ export function InterviewPrepPage() {
       </form>
       {feedback && (
         <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200 whitespace-pre-wrap">
-          {feedback}
+          <div>{feedback}</div>
+          {canRetry && <button type="button" onClick={(e) => askFeedback(e as unknown as React.FormEvent)} disabled={loading} className="mt-3 px-3 py-1.5 rounded border border-zinc-600 text-xs">Retry</button>}
         </div>
       )}
     </div>
