@@ -44,4 +44,4 @@ def test_auth_and_application_isolation():
     assert dash.json()["totals"]["interviews"] >= 1
 
     ai_resp = client.post("/api/v1/ai/chat", headers=headers, json={"message": "Hello"})
-    assert ai_resp.status_code == 503  # Honest failure when OPENAI_API_KEY is unset
+    assert ai_resp.status_code in (200, 502)  # Gemini success or provider configuration failure

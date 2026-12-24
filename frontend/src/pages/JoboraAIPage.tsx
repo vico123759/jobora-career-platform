@@ -47,7 +47,7 @@ export function JoboraAIPage() {
     <div className="flex flex-col h-[calc(100vh-140px)]">
       <div className="mb-4">
         <h1 className="text-3xl font-bold flex items-center gap-2"><Sparkles className="w-7 h-7 text-purple-400" /> Jobora AI</h1>
-        <p className="text-zinc-400 text-sm">Powered by OpenAI via your secure backend. Never fabricates fake AI replies.</p>
+        <p className="text-zinc-400 text-sm">Powered by Gemini via your secure backend. Never fabricates fake AI replies.</p>
         <div className="flex flex-wrap gap-2 mt-3">
           {MODES.map((m) => (
             <button key={m.id} onClick={() => setMode(m.id)} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${mode === m.id ? 'bg-purple-600 border-purple-500 text-white' : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'}`}>

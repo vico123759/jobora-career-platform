@@ -11,7 +11,7 @@ Jobora is a full-stack, responsive, PWA-ready AI-powered job search, career mana
 - **Dashboard & Analytics:** Computed strictly from actual PostgreSQL records (zero fabricated stats) with empty states for new users.
 - **My Applications (Job Tracker):** Full CRUD, status pipeline (`interested`, `saved`, `applied`, `assessment`, `interviewing`, `offer`, `rejected`, `withdrawn`), Kanban board, notes, history log, and CSV export.
 - **Discover Jobs:** Searchable/filterable job board backed by the database. Does **not** invent listings or salaries; returns clean empty states until external job-source APIs or real listings are connected.
-- **Jobora AI / Deep Research / Create Image:** Modular OpenAI-powered backend endpoints. If `OPENAI_API_KEY` is not configured, endpoints explicitly return HTTP `503` with a clear configuration message rather than faking responses.
+- **Jobora AI / Deep Research / Create Image:** Modular Gemini-powered backend endpoints using the Gemini API.
 - **Study Workspace:** Guided learning paths (SQL, PostgreSQL, React, Python, FastAPI, Git, etc.), lessons, and progress tracking.
 - **Calendar, Companies, Documents, Unified Search:** Authenticated CRUD and cross-entity search scoped to the current user.
 - **Jobi Mascot & UX:** Interactive SVG Jobi mascot on the landing page (wave, eye tracking on desktop, expressions), dark/light theme toggle, cookie consent banner, skip-to-content link, copy buttons, print stylesheet, responsive mobile drawer, back-to-top button, and password visibility toggle.
@@ -64,7 +64,7 @@ pytest
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string | Falls back to error on startup unless set to SQLite/Postgres |
 | `JWT_SECRET_KEY` | Signs JWT access tokens | Required in production |
-| `OPENAI_API_KEY` | Powers Jobora AI, Deep Research, and Create Image | Non-AI features work normally; AI endpoints return HTTP `503` |
+| `GEMINI_API_KEY` | Powers Jobora AI, Deep Research, and Create Image | Provider requests are forwarded to Gemini and return provider errors if authentication/configuration fails |
 
 ## Current Limitations
 - External live job-board scrapers/APIs are intentionally not mocked; configure a licensed provider inside `backend/app/api/routes/modules.py`.

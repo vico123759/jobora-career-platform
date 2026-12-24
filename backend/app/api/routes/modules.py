@@ -140,30 +140,22 @@ def update_study_progress(payload: StudyProgressUpdate, current_user: User = Dep
 
 @router.post("/ai/chat")
 async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(get_current_user)):
-    if not settings.OPENAI_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="Jobora AI requires OPENAI_API_KEY in backend/.env. No simulated response was returned.",
-        )
     async with httpx.AsyncClient(timeout=120.0) as client:
         resp = await client.post(
-            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
+            headers={"x-goog-api-key": settings.GEMINI_API_KEY},
             json={
-                "model": settings.OPENAI_MODEL,
-                "max_tokens": 2000,
-                "messages": [
-                    {"role": "system", "content": "You are Jobora AI. Answer the user's question directly, clearly, and concisely. Do not score, grade, or critique the user unless they explicitly ask you to evaluate an answer."},
-                    {"role": "user", "content": payload.message},
-                ],
+                "system_instruction": {"parts": [{"text": "You are Jobora AI. Answer the user's question directly, clearly, and concisely. Do not score, grade, or critique the user unless they explicitly ask you to evaluate an answer."}]},
+                "contents": [{"role": "user", "parts": [{"text": payload.message}]}],
             },
         )
     if resp.status_code != 200:
-     raise HTTPException(status_code=502, detail=f"Gemini {resp.status_code}: {resp.text}")
-        
-    data = resp.json()
-    msg = data["choices"][0]["message"]
-    return {"reply": msg.get("content") or "No response text returned.", "mode": payload.mode}
+        raise HTTPException(status_code=502, detail=f"Gemini {resp.status_code}: {resp.text}")
+
+    candidates = resp.json().get("candidates", [])
+    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+    reply = "".join(part.get("text", "") for part in parts)
+    return {"reply": reply or "No response text returned.", "mode": payload.mode}
 
 
 @router.get("/research")
@@ -174,26 +166,20 @@ def list_research(current_user: User = Depends(get_current_user), db: Session = 
 
 @router.post("/research", status_code=201)
 async def run_deep_research(payload: ResearchRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not settings.OPENAI_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="Deep Research requires OPENAI_API_KEY configured in backend/.env.",
-        )
     async with httpx.AsyncClient(timeout=45.0) as client:
         resp = await client.post(
-            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
+            headers={"x-goog-api-key": settings.GEMINI_API_KEY},
             json={
-                "model": settings.OPENAI_MODEL,
-                "messages": [
-                    {"role": "system", "content": "Produce a structured career/company research brief with Executive Summary, Key Findings, Risks/Opportunities, and clearly note any unverified facts. Do NOT invent URLs or citations."},
-                    {"role": "user", "content": payload.query},
-                ],
+                "system_instruction": {"parts": [{"text": "Produce a structured career/company research brief with Executive Summary, Key Findings, Risks/Opportunities, and clearly note any unverified facts. Do NOT invent URLs or citations."}]},
+                "contents": [{"role": "user", "parts": [{"text": payload.query}]}],
             },
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=502, detail="Research AI provider request failed.")
-    summary = resp.json()["choices"][0]["message"]["content"]
+    candidates = resp.json().get("candidates", [])
+    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+    summary = "".join(part.get("text", "") for part in parts)
     report = ResearchReport(user_id=current_user.id, query=payload.query, status="completed", summary=summary, sources=[])
     db.add(report)
     db.commit()
@@ -209,21 +195,21 @@ def list_images(current_user: User = Depends(get_current_user), db: Session = De
 
 @router.post("/images/generate", status_code=201)
 async def generate_image(payload: ImageGenRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not settings.OPENAI_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="Create Image requires OPENAI_API_KEY configured in backend/.env.",
-        )
     async with httpx.AsyncClient(timeout=60.0) as client:
         resp = await client.post(
-            "https://api.openai.com/v1/images/generations",
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-            json={"model": settings.OPENAI_IMAGE_MODEL, "prompt": payload.prompt, "size": "1024x1024"},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_IMAGE_MODEL}:generateContent",
+            headers={"x-goog-api-key": settings.GEMINI_API_KEY},
+            json={
+                "contents": [{"role": "user", "parts": [{"text": payload.prompt}]}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
+            },
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=502, detail="Image generation provider failed.")
-    item = resp.json().get("data", [{}])[0]
-    url = item.get("url") or (f"data:image/png;base64,{item['b64_json']}" if item.get("b64_json") else None)
+    candidates = resp.json().get("candidates", [])
+    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+    inline = next((part.get("inlineData") or part.get("inline_data") for part in parts if part.get("inlineData") or part.get("inline_data")), None)
+    url = f"data:{inline.get('mimeType') or inline.get('mime_type') or 'image/png'};base64,{inline.get('data')}" if inline and inline.get("data") else None
     row = GeneratedImage(user_id=current_user.id, prompt=payload.prompt, image_url=url)
     db.add(row)
     db.commit()

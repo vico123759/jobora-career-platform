@@ -11,9 +11,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     CORS_ORIGINS: str = "http://localhost:5173"
     ALLOWED_HOSTS: str = "localhost,127.0.0.1,*"
-    OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4o-mini"
-    OPENAI_IMAGE_MODEL: str = "gpt-image-1"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash"
+    GEMINI_IMAGE_MODEL: str = "gemini-2.5-flash-image"
     UPLOAD_DIR: str = "./uploads"
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = "Jobora <onboarding@resend.dev>"
