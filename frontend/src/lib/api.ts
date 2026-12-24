@@ -1,5 +1,14 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
+function errorMessage(status: number, data: any): string {
+  if (typeof data?.detail === 'string') return data.detail;
+  if (data?.detail && typeof data.detail === 'object') {
+    const detail = data.detail;
+    return `${detail.provider || 'API'} ${detail.status || status}: ${detail.message || 'Request failed'}`;
+  }
+  return `Request failed (${status})`;
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('jobora_token');
   const headers: Record<string, string> = {
@@ -8,15 +17,77 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 60000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers, signal: options.signal || controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Request timed out. Please try again.');
+    throw new Error(error instanceof Error ? `Network request failed: ${error.message}` : 'Network request failed.');
+  } finally {
+    window.clearTimeout(timeout);
+  }
+
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (data.detail) msg = data.detail;
-    } catch { /* ignore */ }
-    throw new Error(msg);
+    let data: any = null;
+    try { data = await res.json(); } catch { /* ignore */ }
+    throw new Error(errorMessage(res.status, data));
   }
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+export async function apiStream(path: string, body: unknown, onText: (text: string) => void): Promise<void> {
+  const token = localStorage.getItem('jobora_token');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 90000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
+  } catch (error) {
+    window.clearTimeout(timeout);
+    if (controller.signal.aborted) throw new Error('AI response timed out. Please try again.');
+    throw new Error(error instanceof Error ? `Network request failed: ${error.message}` : 'Network request failed.');
+  }
+
+  if (!res.ok) {
+    window.clearTimeout(timeout);
+    let data: any = null;
+    try { data = await res.json(); } catch { /* ignore */ }
+    throw new Error(errorMessage(res.status, data));
+  }
+  if (!res.body) {
+    window.clearTimeout(timeout);
+    throw new Error('The AI service returned an empty stream.');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+      for (const event of events) {
+        const lines = event.split('\n');
+        const dataLines = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim());
+        if (!dataLines.length) continue;
+        const data = JSON.parse(dataLines.join('\n'));
+        if (lines.some((line) => line === 'event: error')) {
+          throw new Error(`Gemini ${data.status || ''}: ${data.detail || 'Streaming request failed.'}`);
+        }
+        if (data.text) onText(data.text);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+    window.clearTimeout(timeout);
+  }
 }

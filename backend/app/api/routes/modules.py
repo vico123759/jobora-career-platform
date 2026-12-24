@@ -1,5 +1,9 @@
+import asyncio
+import json
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.core.config import settings
@@ -140,22 +144,85 @@ def update_study_progress(payload: StudyProgressUpdate, current_user: User = Dep
 
 @router.post("/ai/chat")
 async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(get_current_user)):
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        resp = await client.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
-            headers={"x-goog-api-key": settings.GEMINI_API_KEY},
-            json={
-                "system_instruction": {"parts": [{"text": "You are Jobora AI. Answer the user's question directly, clearly, and concisely. Do not score, grade, or critique the user unless they explicitly ask you to evaluate an answer."}]},
-                "contents": [{"role": "user", "parts": [{"text": payload.message}]}],
-            },
-        )
-    if resp.status_code != 200:
-        raise HTTPException(status_code=502, detail=f"Gemini {resp.status_code}: {resp.text}")
+    system_prompt = "You are Jobora AI. Answer the user's question directly, clearly, and concisely. Do not score, grade, or critique the user unless they explicitly ask you to evaluate an answer."
+    contents = []
+    for item in payload.history[-12:]:
+        role = "model" if item.role == "assistant" else "user"
+        text = item.text.strip()[:4000]
+        if text:
+            contents.append({"role": role, "parts": [{"text": text}]})
+    contents.append({"role": "user", "parts": [{"text": payload.message.strip()}]})
 
-    candidates = resp.json().get("candidates", [])
-    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-    reply = "".join(part.get("text", "") for part in parts)
-    return {"reply": reply or "No response text returned.", "mode": payload.mode}
+    request_body = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": contents,
+    }
+    timeout = httpx.Timeout(60.0, connect=10.0)
+
+    if payload.stream:
+        stream_url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:streamGenerateContent?alt=sse"
+
+        async def event_stream():
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream(
+                    "POST",
+                    stream_url,
+                    headers={"x-goog-api-key": settings.GEMINI_API_KEY},
+                    json=request_body,
+                ) as resp:
+                    if resp.status_code != 200:
+                        body = (await resp.aread()).decode("utf-8", errors="replace")[:2000]
+                        yield f"event: error\ndata: {json.dumps({'status': resp.status_code, 'detail': body or 'Gemini streaming request failed.'})}\n\n"
+                        return
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if not data or data == "[DONE]":
+                            continue
+                        try:
+                            provider_data = json.loads(data)
+                            candidates = provider_data.get("candidates", [])
+                            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                            text = "".join(part.get("text", "") for part in parts)
+                            if text:
+                                yield f"data: {json.dumps({'text': text})}\n\n"
+                        except (json.JSONDecodeError, IndexError, AttributeError):
+                            continue
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
+    last_error = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(url, headers={"x-goog-api-key": settings.GEMINI_API_KEY}, json=request_body)
+            if resp.status_code == 200:
+                candidates = resp.json().get("candidates", [])
+                parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                reply = "".join(part.get("text", "") for part in parts)
+                return {"reply": reply or "No response text returned.", "mode": payload.mode}
+            if resp.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
+                raise HTTPException(
+                    status_code=502,
+                    detail={"provider": "Gemini", "status": resp.status_code, "message": resp.text[:2000] or "Gemini request failed."},
+                )
+            last_error = resp
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            last_error = exc
+            if attempt == 2:
+                raise HTTPException(
+                    status_code=504,
+                    detail={"provider": "Gemini", "status": 504, "message": "Gemini request timed out or the provider connection failed."},
+                )
+        await asyncio.sleep(2 ** attempt)
+
+    raise HTTPException(status_code=502, detail={"provider": "Gemini", "status": getattr(last_error, "status_code", 502), "message": "Gemini request failed after retries."})
 
 
 @router.get("/research")

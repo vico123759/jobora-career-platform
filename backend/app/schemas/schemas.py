@@ -113,10 +113,17 @@ class CalendarEventOut(CalendarEventCreate):
     model_config = {"from_attributes": True}
 
 
+class AIChatHistoryItem(BaseModel):
+    role: str
+    text: str = Field(max_length=4000)
+
+
 class AIChatRequest(BaseModel):
-    message: str = Field(min_length=1)
+    message: str = Field(min_length=1, max_length=12000)
     mode: str = "assistant"
     conversation_id: int | None = None
+    history: list[AIChatHistoryItem] = Field(default_factory=list, max_length=12)
+    stream: bool = False
 
 
 class ResearchRequest(BaseModel):

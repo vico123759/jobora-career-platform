@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiStream } from '../lib/api';
 import { Send, Sparkles, Copy, Check } from 'lucide-react';
 
 const MODES = [
@@ -22,16 +22,31 @@ export function JoboraAIPage() {
     if (!input.trim()) return;
     const text = input.trim();
     setInput('');
-    setMessages((m) => [...m, { role: 'user', text }]);
+    const history = messages
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .slice(-12)
+      .map((message) => ({ role: message.role, text: message.text.slice(0, 4000) }));
+    setMessages((m) => [...m, { role: 'user', text }, { role: 'assistant', text: '' }]);
     setLoading(true);
     try {
-      const res = await apiFetch<{ reply: string }>('/ai/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: text, mode }),
+      await apiStream('/ai/chat', { message: text, mode, history, stream: true }, (chunk) => {
+        setMessages((m) => {
+          const updated = [...m];
+          const last = updated[updated.length - 1];
+          if (last?.role === 'assistant') updated[updated.length - 1] = { ...last, text: last.text + chunk };
+          return updated;
+        });
       });
-      setMessages((m) => [...m, { role: 'assistant', text: res.reply }]);
     } catch (err: any) {
-      setMessages((m) => [...m, { role: 'error', text: err.message }]);
+      setMessages((m) => {
+        const updated = [...m];
+        if (updated[updated.length - 1]?.role === 'assistant' && !updated[updated.length - 1].text) {
+          updated[updated.length - 1] = { role: 'error', text: err.message };
+        } else {
+          updated.push({ role: 'error', text: err.message });
+        }
+        return updated;
+      });
     } finally {
       setLoading(false);
     }
