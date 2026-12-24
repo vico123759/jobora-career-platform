@@ -21,6 +21,8 @@ class User(Base):
     verification_code = Column(String(6), nullable=True)
     verification_expires_at = Column(DateTime(timezone=True), nullable=True)
     verification_attempts = Column(Integer, default=0, nullable=False)
+    reset_code_hash = Column(String(255), nullable=True)
+    reset_code_expires_at = Column(DateTime(timezone=True), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     is_admin = Column(Boolean, default=False, nullable=False)
     marketing_consent = Column(Boolean, default=False, nullable=False)

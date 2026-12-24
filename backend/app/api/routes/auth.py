@@ -1,4 +1,5 @@
-import math
+import hashlib
+import hmac
 import secrets
 import resend
 import jwt 
@@ -11,7 +12,7 @@ from app.models.models import (
     User, Application, Company, CalendarEvent, StudyProgress,
     ResearchReport, GeneratedImage, AIConversation, Document
 )
-from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest
+from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest, PreferencesIn
 from app.core.config import settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import hash_password, verify_password, create_access_token
@@ -23,15 +24,29 @@ def send_verification_email(to_email: str, code: str):
         print(f"[DEV] Verification code for {to_email}: {code}")
         return
     resend.api_key = settings.RESEND_API_KEY
-    resend.Emails.send({
-        "from": settings.EMAIL_FROM,
-        "to": [to_email],
-        "subject": "Verify your Jobora account",
-        "html": f"<p>Your verification code is: <strong>{code}</strong></p><p>It expires in 15 minutes.</p>",
-    })
-def send_reset_email(to_email: str, token: str):
+    try:
+        response = resend.Emails.send({
+            "from": settings.EMAIL_FROM,
+            "to": [to_email],
+            "subject": "Verify your Jobora account",
+            "html": f"<p>Your verification code is: <strong>{code}</strong></p>",
+        })
+        print(f"[RESEND] Verification email sent to {to_email}: {response}")
+    except Exception as exc:
+        print(f"[RESEND ERROR] Failed to send verification email to {to_email}: {exc}")
+
+def make_reset_code() -> str:
+     return f"{secrets.randbelow(1_000_000):06d}"
+
+def hash_code(code: str, secret: str) -> str:
+    return hmac.new(
+        secret.encode("utf-8"),
+        code.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+def send_reset_email(to_email: str, code: str):
     if not settings.RESEND_API_KEY:
-        print(f"[DEV] Password reset token for {to_email}: {token}")
+        print(f"[DEV] Password reset code for {to_email}: {code}")
         return
     resend.api_key = settings.RESEND_API_KEY
     try:
@@ -39,14 +54,11 @@ def send_reset_email(to_email: str, token: str):
             "from": settings.EMAIL_FROM,
             "to": [to_email],
             "subject": "Reset your Jobora password",
-            "html": f"<p>Your password reset token is:</p><p><strong>{token}</strong></p>",
+            "html": f"<p>Your password reset code is:</p><p><strong>{code}</strong></p>"
         })
         print(f"[RESEND] Reset email sent to {to_email}: {response}")
     except Exception as exc:
-        print(f"[RESEND ERROR] Failed to send reset email to {to_email}: {exc}")
-
-class PreferencesIn(BaseModel):
-    marketing_consent: bool
+     print(f"[RESEND ERROR] Failed to send reset email to {to_email}: {exc}")
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:
@@ -65,28 +77,31 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
         max_requests=settings.REGISTER_RATE_LIMIT_MAX_ATTEMPTS,
         window_seconds=settings.REGISTER_RATE_LIMIT_WINDOW_SECONDS,
     )
-    existing = db.query(User).filter(User.email == payload.email.lower()).first()
+    normalized_email = payload.email.strip().lower()
+    existing = db.query(User).filter(User.email == normalized_email).first()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    raw_verification_code = f"{secrets.randbelow(1_000_000):06d}"
+    verification_code_hash = hash_code(raw_verification_code, settings.JWT_SECRET_KEY)
     user = User(
-        email=payload.email.lower(),
+        email=normalized_email,
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
         marketing_consent=payload.marketing_consent,
-        is_verified=False,
-    verification_code=f"{secrets.randbelow(1000000):06d}",
-    verification_expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
-    verification_attempts=0,
-
+        verification_code=verification_code_hash,
+        verification_expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
+        verification_attempts=0,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-    send_verification_email(user.email, user.verification_code)
+    send_verification_email(user.email, raw_verification_code)
     return {"message": "Verification code sent to your email."}
+
 @router.post("/verify-email")
 def verify_email(payload: VerifyEmailIn, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    normalized_email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
     if user.is_verified:
@@ -96,7 +111,7 @@ def verify_email(payload: VerifyEmailIn, db: Session = Depends(get_db)):
     expires_at = _as_utc(user.verification_expires_at)
     if not expires_at or datetime.now(timezone.utc) > expires_at:
         raise HTTPException(status_code=400, detail="Verification code expired.")
-    if user.verification_code != payload.code.strip():
+    if user.verification_code != hash_code(payload.code.strip(), settings.JWT_SECRET_KEY):
         user.verification_attempts += 1
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid verification code.")
@@ -117,7 +132,8 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
         window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
     )
     now = datetime.now(timezone.utc)
-    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    normalized_email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
 
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
@@ -127,7 +143,7 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
     locked_until = _as_utc(user.locked_until)
     if locked_until and locked_until > now:
         remaining_seconds = int((locked_until - now).total_seconds())
-        remaining_minutes = max(1, math.ceil(remaining_seconds / 60))
+        remaining_minutes = max(1, (remaining_seconds + 59) // 60)
         raise HTTPException(
             status_code=status.HTTP_423_LOCKED,
             detail=(
@@ -142,7 +158,8 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
         user.failed_login_attempts = 0
         user.locked_until = None
 
-    if not verify_password(payload.password, user.hashed_password):
+    password_valid = bool(user.hashed_password) and verify_password(payload.password, user.hashed_password)
+    if not password_valid:
         user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
         if user.failed_login_attempts >= settings.MAX_FAILED_LOGIN_ATTEMPTS:
             user.locked_until = now + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
@@ -162,11 +179,10 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
             detail=f"Invalid email or password. {remaining_attempts} attempt(s) remaining before account lockout.",
         )
 
-    # Reset failed login counter on successful sign-in
-    if user.failed_login_attempts or user.locked_until:
-        user.failed_login_attempts = 0
-        user.locked_until = None
-        db.commit()
+    # Reset failed login counter on successful sign-in.
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    db.commit()
 
     token = create_access_token(str(user.id))
     return TokenOut(access_token=token, user=user)
@@ -216,40 +232,46 @@ def delete_account(current_user: User = Depends(get_current_user), db: Session =
 
 @router.post("/forgot-password")
 def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email).first()
     if not user:
-        return {"message": "If that email exists, a reset token has been sent."}
+        return {"message": "If that email exists, a reset code has been sent."}
 
-    expire = datetime.now(timezone.utc) + timedelta(minutes=15)
-    reset_token = jwt.encode(
-        {"sub": user.email, "type": "password_reset", "exp": expire},
-        settings.JWT_SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
-    send_reset_email(user.email, reset_token)
-    return {"message": "If that email exists, a reset token has been sent."}
+    code = make_reset_code()
+    user.reset_code_hash = hash_code(code, settings.JWT_SECRET_KEY)
+    user.reset_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    db.commit()
+
+    send_reset_email(user.email, code)
+    return {"message": "If that email exists, a reset code has been sent."}
 
 
 @router.post("/reset-password")
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
-    try:
-        data = jwt.decode(
-            payload.token, settings.JWT_SECRET_KEY, algorithms=[settings.ALGORITHM]
-        )
-        if data.get("type") != "password_reset":
-            raise HTTPException(status_code=400, detail="Invalid reset token")
-        email = data.get("sub")
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Reset token is invalid or has expired",
-        )
+    code = (payload.token or "").strip()
+    if not code:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
-    user = db.query(User).filter(User.email == email).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    expected_hash = hash_code(code, settings.JWT_SECRET_KEY)
+    user = db.query(User).filter(User.reset_code_hash == expected_hash).first()
+    if not user or not user.reset_code_hash or not user.reset_code_expires_at:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
-    user.password_hash = hash_password(payload.new_password)
+    expires_at = (
+        user.reset_code_expires_at.replace(tzinfo=timezone.utc)
+        if user.reset_code_expires_at.tzinfo is None
+        else user.reset_code_expires_at
+    )
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
+
+    if not hmac.compare_digest(user.reset_code_hash, expected_hash):
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
+
+    user.hashed_password = hash_password(payload.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.reset_code_hash = None
+    user.reset_code_expires_at = None
     db.commit()
     return {"message": "Password has been reset successfully."}
-    

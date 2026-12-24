@@ -59,6 +59,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/reset-password" element={<AuthPage />} />
         <Route path="/dashboard" element={<Layout><DashboardPage /></Layout>} />
         <Route path="/discover" element={<Layout><DiscoverJobsPage /></Layout>} />
         <Route path="/applications" element={<Layout><ApplicationsPage /></Layout>} />
