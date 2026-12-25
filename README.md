@@ -72,6 +72,25 @@ pytest
 | `JWT_SECRET_KEY` | Signs JWT access tokens | Required in production |
 | `GEMINI_API_KEY` | Powers Jobora AI, Deep Research, and Create Image | Provider requests are forwarded to Gemini and return provider errors if authentication/configuration fails |
 
+### Google OAuth configuration
+
+Configure the backend Render service with:
+
+| Variable | Purpose |
+|---|---|
+| `GOOGLE_CLIENT_ID` | Google OAuth web application client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth web application secret; backend-only |
+| `GOOGLE_REDIRECT_URI` | Backend callback, for example `https://<jobora-api>.onrender.com/api/v1/auth/google/callback` |
+| `FRONTEND_URL` | Deployed frontend origin, for example `https://jobora-frontend.onrender.com` |
+
+Configure `VITE_API_BASE_URL` in the frontend Render build environment (for example `https://<jobora-api>.onrender.com/api/v1`). Vite reads this value at build time, so rebuilding/redeploying the frontend is required after changes.
+
+In Google Cloud Console, configure the OAuth 2.0 Web application with:
+- Authorized JavaScript origins: frontend origin(s), such as `https://jobora-frontend.onrender.com`
+- Authorized redirect URIs: the exact backend callback configured in `GOOGLE_REDIRECT_URI`
+
+After schema changes, run the Alembic migration that adds `google_sub`, `auth_provider`, and nullable `hashed_password` support (the repository includes `alembic/versions/20261224_google_oauth.py`). Do not put `GOOGLE_CLIENT_SECRET` in a `VITE_*` variable.
+
 ## Current Limitations
 - External live job-board scrapers/APIs are intentionally not mocked; configure a licensed provider inside `backend/app/api/routes/modules.py`.
 - Legal policy pages are templates and require legal review before commercial launch.

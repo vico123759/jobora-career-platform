@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     EMAIL_FROM: str = ""
     MAIL_FROM: str = ""
     EMAIL_TIMEOUT_SECONDS: float = 10
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""
+    FRONTEND_URL: str = "http://localhost:5173"
     # Security: Account lockout & Rate limiting
     MAX_FAILED_LOGIN_ATTEMPTS: int = 5
     ACCOUNT_LOCKOUT_MINUTES: int = 15
