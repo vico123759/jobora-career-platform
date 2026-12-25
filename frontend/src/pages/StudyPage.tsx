@@ -28,6 +28,7 @@ export function StudyPage() {
   const [courseFilter, setCourseFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => localStorage.setItem(LOCAL_KEY, JSON.stringify({ completed, quizScores })), [completed, quizScores]);
 
@@ -50,6 +51,11 @@ export function StudyPage() {
   const totalTopics = allLessons.length;
   const completedTopics = allLessons.filter(({ lesson }) => completed[lesson.slug]).length;
   const totalProgress = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
+  const trackUnlocked = (index: number) => index === 0 || (quizScores[TRACKS[index - 1].name] ?? 0) >= 60;
+  const firstAvailableLesson = allLessons.find(({ track, lesson }) => {
+    const stageIndex = TRACKS.findIndex((item) => item.name === track.name);
+    return trackUnlocked(stageIndex) && !completed[lesson.slug];
+  }) || allLessons.find(({ track }) => trackUnlocked(TRACKS.findIndex((item) => item.name === track.name)));
 
   const courseOptions = TRACKS.filter((track) => stageFilter === 'all' || track.name === stageFilter).flatMap((track) => track.courses.map((course) => `${track.name}::${course.name}`));
   const visibleTracks = TRACKS.filter((track) => stageFilter === 'all' || track.name === stageFilter).map((track) => ({
@@ -65,7 +71,6 @@ export function StudyPage() {
     }),
   })).filter(({ courses }) => courses.length);
 
-  const trackUnlocked = (index: number) => index === 0 || (quizScores[TRACKS[index - 1].name] ?? 0) >= 60;
   const trackComplete = (track: CurriculumTrack) => track.courses.every((course) => course.lessons.every((lesson) => completed[lesson.slug]));
   const strongest = useMemo(() => TRACKS.filter((track) => (quizScores[track.name] ?? 0) >= 80).map((track) => track.name), [quizScores]);
   const reviewTracks = useMemo(() => TRACKS.filter((track) => {
@@ -148,7 +153,17 @@ export function StudyPage() {
         <div className="study-streak"><Target /> <span>{completedTopics}/{totalTopics} topics · {Object.keys(quizScores).length} assessments</span></div>
       </div>
 
-      <section className="study-filters" aria-label="Curriculum filters">
+      {firstAvailableLesson && (
+        <div className="study-start-here">
+          <div><small>Start here</small><strong>{firstAvailableLesson.lesson.title}</strong></div>
+          <button type="button" onClick={() => setActiveLesson(firstAvailableLesson)}>Open first available topic</button>
+        </div>
+      )}
+
+      <button type="button" className="study-mobile-filter-toggle" aria-expanded={filtersOpen} aria-controls="study-curriculum-filters" onClick={() => setFiltersOpen((open) => !open)}>
+        Filter <span>{filtersOpen ? 'Hide' : 'Show'}</span>
+      </button>
+      <section id="study-curriculum-filters" className={`study-filters ${filtersOpen ? 'is-open' : ''}`} aria-label="Curriculum filters">
         <label>Stage<select value={stageFilter} onChange={(event) => { setStageFilter(event.target.value); setCourseFilter('all'); }}><option value="all">All stages</option>{TRACKS.map((track) => <option key={track.name}>{track.name}</option>)}</select></label>
         <label>Course<select value={courseFilter} onChange={(event) => setCourseFilter(event.target.value)}><option value="all">All courses</option>{courseOptions.map((value) => { const [, course] = value.split('::'); return <option key={value} value={value}>{course}</option>; })}</select></label>
         <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All completion statuses</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>

@@ -31,7 +31,7 @@ export function CreateImagePage() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Create Image</h1>
-      <p className="text-sm text-zinc-400 mt-1">Generate career visuals and Jobi illustrations via your backend Gemini API key.</p>
+      <p className="text-sm text-zinc-400 mt-1">Create career visuals and Jobi illustrations.</p>
       <form onSubmit={generate} className="mt-5 flex gap-2">
         <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe the image you want to generate..." className="flex-1 px-4 py-2.5 rounded-lg bg-[#191922] border border-zinc-700 text-sm" required minLength={3} />
         <button type="submit" disabled={loading} className="px-5 py-2.5 rounded-lg bg-purple-600 text-sm font-medium">{loading ? 'Generating...' : 'Generate'}</button>

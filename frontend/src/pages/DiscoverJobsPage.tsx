@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { Search, BookmarkPlus } from 'lucide-react';
+import './DiscoverJobsPage.css';
 
 interface JobItem {
   id: number;
@@ -87,11 +88,11 @@ export function DiscoverJobsPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Discover Jobs</h1>
-      <p className="text-sm text-zinc-400 mt-1">No invented listings or fake salaries. Results come strictly from verified database/provider records.</p>
-      <form onSubmit={search} className="mt-5 flex flex-wrap gap-2">
+      <p className="text-sm text-zinc-400 mt-1">No invented listings or fake salaries. Results come strictly from verified job sources.</p>
+      <form onSubmit={search} className="discover-job-search mt-5 flex flex-wrap gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Job title or company..." className="flex-1 min-w-[200px] px-3 py-2.5 rounded-lg bg-[#191922] border border-zinc-700 text-sm" />
-        <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location (e.g. Nigeria, Remote)" className="px-3 py-2.5 rounded-lg bg-[#191922] border border-zinc-700 text-sm" />
-        <button type="submit" disabled={loading} className="px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium flex items-center gap-2">
+        <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location (e.g. Lagos)" className="px-3 py-2.5 rounded-lg bg-[#191922] border border-zinc-700 text-sm" />
+        <button type="submit" disabled={loading} className="discover-job-search-button px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium flex items-center justify-center gap-2">
           <Search className="w-4 h-4" /> Search
         </button>
       </form>

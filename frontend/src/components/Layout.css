@@ -11,6 +11,9 @@
 }
 
 .jobora-back-to-top {
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 0.25rem);
+  z-index: 40;
   border: 1px solid rgba(61,255,176,.58);
   background: var(--jobora-accent);
   color: #07110d;
@@ -18,6 +21,13 @@
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 .jobora-back-to-top:hover { transform: translateY(-2px); box-shadow: 0 0 28px rgba(61,255,176,.38); }
+
+@media (max-width: 640px) {
+  .jobora-back-to-top {
+    right: max(.75rem, env(safe-area-inset-right));
+    bottom: calc(max(.75rem, env(safe-area-inset-bottom)) + 0.25rem);
+  }
+}
 .jobora-cookie-accept { background: var(--jobora-accent); color: #07110d; font-weight: 700; }
 
 .jobora-sidebar {
@@ -91,6 +101,26 @@
   background: #07110d;
 }
 
+.jobora-nav-sections {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.jobora-nav-section {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.jobora-nav-section-label {
+  padding: 0 0.75rem 0.25rem;
+  color: #87958f;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .jobora-header {
   color: #f4f7f5;
   background: rgba(10, 15, 13, 0.78);
@@ -138,7 +168,8 @@
   position: absolute;
   right: 0;
   top: calc(100% + 0.55rem);
-  width: 12.5rem;
+  width: min(12.5rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
   padding: 0.45rem;
   border: 1px solid rgba(61, 255, 176, 0.22);
   border-radius: 0.65rem;
@@ -198,12 +229,26 @@
 .jobora-mobile-menu {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
+  gap: 0.75rem;
   padding: 0.75rem;
   border-bottom: 1px solid rgba(61, 255, 176, 0.24);
   background: rgba(10, 15, 13, 0.96);
   backdrop-filter: blur(18px);
   animation: jobora-mobile-enter var(--jobora-motion-standard) ease-out;
+}
+
+.jobora-mobile-nav-section {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+
+.jobora-mobile-nav-label {
+  color: #87958f;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .jobora-mobile-menu a {
@@ -216,6 +261,12 @@
   opacity: 0;
   animation: jobora-mobile-item-enter var(--jobora-motion-fast) ease-out forwards;
   animation-delay: calc(var(--mobile-item-index) * 35ms);
+}
+
+@media (max-width: 480px) {
+  .jobora-mobile-menu {
+    grid-template-columns: 1fr;
+  }
 }
 
 .jobora-mobile-menu a:hover,

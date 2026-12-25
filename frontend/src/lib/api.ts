@@ -4,7 +4,7 @@ function errorMessage(status: number, data: any): string {
   if (typeof data?.detail === 'string') return data.detail;
   if (data?.detail && typeof data.detail === 'object') {
     const detail = data.detail;
-    return `${detail.provider || 'API'} ${detail.status || status}: ${detail.message || 'Request failed'}`;
+    return `${detail.provider || 'Service'} ${detail.status || status}: ${detail.message || 'Request failed'}`;
   }
   if (data?.message) return data.message;
   return `Request failed (${status})`;

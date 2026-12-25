@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, apiFetch } from '../lib/api';
-import { Mic, MessageSquare } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
 const TRACKS = ['Screening Interview', 'Technical Backend (SQL/Python)', 'System Design', 'Behavioural (STAR)'];
@@ -36,9 +36,10 @@ export function InterviewPrepPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold flex items-center gap-2"><Mic className="w-7 h-7 text-purple-400" /> Interview Preparation</h1>
-        <p className="text-sm text-zinc-400 mt-1">Practice realistic interviews with transparent rubric feedback. Architecture is ready for future voice interviewing.</p>
+        <h1 className="text-3xl font-bold">Interview Preparation</h1>
+        <p className="text-sm text-zinc-400 mt-1">Practice realistic interviews with transparent rubric feedback. Voice interviews are coming soon.</p>
       </div>
+      <p className="text-sm text-zinc-300">Choose an interview type, enter the role, then paste your answer.</p>
       <form onSubmit={askFeedback} className="p-5 rounded-xl bg-[#191922] border border-zinc-800 space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
           <select value={track} onChange={(e) => setTrack(e.target.value)} className="px-3 py-2.5 rounded-lg bg-[#111116] border border-zinc-700 text-sm">
@@ -54,9 +55,12 @@ export function InterviewPrepPage() {
           placeholder="Paste your interview answer or ask for a practice question..."
           className="w-full p-3 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
         />
-        <button type="submit" disabled={loading} className="px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium flex items-center gap-2">
-          <MessageSquare className="w-4 h-4" /> {loading ? 'Evaluating...' : 'Evaluate Response'}
-        </button>
+        <div className="space-y-2">
+          <button type="submit" disabled={loading || !answer.trim()} className="px-5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" /> {loading ? 'Evaluating...' : 'Evaluate Response'}
+          </button>
+          {!answer.trim() && <p className="text-xs text-zinc-400">Paste an answer to enable evaluation.</p>}
+        </div>
       </form>
       {feedback && (
         <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200">

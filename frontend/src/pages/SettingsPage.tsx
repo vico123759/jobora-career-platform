@@ -5,6 +5,8 @@ import { apiFetch } from '../lib/api';
 export function SettingsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [marketing, setMarketing] = useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,13 +46,18 @@ export function SettingsPage() {
   };
 
   const deleteAccount = async () => {
-    if (!confirm('Permanently delete your account and all associated applications, documents, and data?')) return;
+    if (deleteConfirmationText !== 'DELETE') return;
     try {
       await apiFetch('/auth/account', { method: 'DELETE' });
       logout();
     } catch (e: any) {
       setMsg(e.message);
     }
+  };
+
+  const closeDeleteConfirmation = () => {
+    setDeleteConfirmationOpen(false);
+    setDeleteConfirmationText('');
   };
 
   return (
@@ -74,8 +81,37 @@ export function SettingsPage() {
       </div>
       <div className="p-5 rounded-xl bg-red-950/30 border border-red-900 space-y-3">
         <h2 className="font-semibold text-red-300">Danger Zone — Delete Account</h2>
-        <p className="text-xs text-zinc-400">This permanently removes your account and cascades deletion across your records in PostgreSQL.</p>
-        <button onClick={deleteAccount} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-sm font-medium text-white">Delete My Account</button>
+        <p className="text-xs text-zinc-400">Permanently delete your account and all your data.</p>
+        {!deleteConfirmationOpen ? (
+          <button
+            type="button"
+            onClick={() => setDeleteConfirmationOpen(true)}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-sm font-medium text-white"
+          >
+            Delete My Account
+          </button>
+        ) : (
+          <div className="space-y-3 pt-2">
+            <p className="text-sm text-zinc-200">To confirm, type <strong>DELETE</strong> exactly.</p>
+            <input
+              value={deleteConfirmationText}
+              onChange={(event) => setDeleteConfirmationText(event.target.value)}
+              className="w-full max-w-xs px-3 py-2 rounded-lg bg-[#111116] border border-zinc-700 text-sm"
+              aria-label="Type DELETE to confirm account deletion"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={deleteAccount}
+                disabled={deleteConfirmationText !== 'DELETE'}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium text-white"
+              >
+                Permanently Delete Account
+              </button>
+              <button type="button" onClick={closeDeleteConfirmation} className="px-4 py-2 rounded-lg border border-zinc-700 text-sm hover:bg-zinc-800">Cancel</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

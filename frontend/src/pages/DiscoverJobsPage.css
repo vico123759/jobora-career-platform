@@ -1,0 +1,18 @@
+.discover-job-search {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .discover-job-search {
+    flex-direction: column;
+  }
+
+  .discover-job-search input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .discover-job-search-button {
+    width: 100%;
+  }
+}

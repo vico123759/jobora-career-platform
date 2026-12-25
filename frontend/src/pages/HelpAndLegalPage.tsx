@@ -8,7 +8,7 @@ export function HelpAndLegalPage() {
       </section>
       <section className="p-5 rounded-xl bg-[#191922] border border-zinc-800 space-y-2 text-sm text-zinc-300">
         <h2 className="text-lg font-semibold text-white">Terms of Service (Template)</h2>
-        <p>Jobora is provided as a portfolio/MVP platform. External AI features require your own configured API keys. Legal review is required before commercial launch.</p>
+        <p>Jobora is provided as a portfolio/MVP platform. Some AI features may require additional setup. Legal review is required before commercial launch.</p>
       </section>
       <section className="p-5 rounded-xl bg-[#191922] border border-zinc-800 space-y-2 text-sm text-zinc-300">
         <h2 className="text-lg font-semibold text-white">Cookie & Refund Policy (Template)</h2>

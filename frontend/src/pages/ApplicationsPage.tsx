@@ -90,7 +90,7 @@ export function ApplicationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-3xl font-bold">My Applications</h1>
-          <p className="text-zinc-400 text-sm">Track every opportunity across your pipeline. Persisted in PostgreSQL.</p>
+          <p className="text-zinc-400 text-sm">Track every opportunity across your pipeline. Saved to your account.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => setView(view === 'kanban' ? 'list' : 'kanban')} className="px-3 py-2 rounded-lg border border-zinc-700 text-sm hover:bg-zinc-800">

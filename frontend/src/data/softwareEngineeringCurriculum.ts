@@ -79,8 +79,8 @@ const stageQuiz = (stage: string): QuizQuestion[] => [
 ];
 
 const foundations = 'Foundations of Software Engineering';
-const sql = 'SQL & PostgreSQL';
-const backend = 'Backend & APIs';
+const sql = 'SQL & Relational Databases';
+const backend = 'Backend & Services';
 const frontend = 'Frontend & React Architecture';
 const systems = 'System Design, Testing & Deployment';
 
@@ -111,10 +111,10 @@ export const TRACKS: CurriculumTrack[] = [
   },
   {
     name: backend,
-    description: 'HTTP, REST, idempotency, authentication, services, errors, and API operations.',
+    description: 'HTTP, REST, idempotency, authentication, services, errors, and service operations.',
     courses: [
-      makeCourse(backend, 'HTTP & REST Architecture', 'Resources, representations, methods, status codes, caching, and API boundaries.'),
-      makeCourse(backend, 'API Design & Idempotency', 'Contracts, versioning, pagination, retries, dedupe, and backward compatibility.'),
+      makeCourse(backend, 'HTTP & REST Architecture', 'Resources, representations, methods, status codes, caching, and service boundaries.'),
+      makeCourse(backend, 'Service Design & Idempotency', 'Contracts, versioning, pagination, retries, dedupe, and backward compatibility.'),
       makeCourse(backend, 'Authentication & Authorization', 'Identity, sessions, JWT, hashing, password security, RBAC, and policy.'),
       makeCourse(backend, 'Backend Services & Dependency Injection', 'Service boundaries, repositories, composition, transactions, and testability.'),
       makeCourse(backend, 'Errors, Rate Limits & Resilience', 'Error contracts, retries, backoff, circuit breakers, throttling, and overload.'),

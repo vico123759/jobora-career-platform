@@ -38,7 +38,7 @@ export function DashboardPage() {
     );
   }
 
-  if (!data) return <p className="text-sm text-zinc-400">Loading real metrics from PostgreSQL...</p>;
+  if (!data) return <p className="text-sm text-zinc-400">Loading your metrics...</p>;
 
   const t = data.totals;
   const cards = [
@@ -55,7 +55,7 @@ export function DashboardPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Dashboard</h1>
-      <p className="text-sm text-zinc-400 mt-1">All numbers are computed directly from your PostgreSQL records.</p>
+      <p className="text-sm text-zinc-400 mt-1">Your numbers update as you add applications.</p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
         {cards.map((c) => (
           <div key={c.label} className="p-4 rounded-xl bg-[#191922] border border-zinc-800">
