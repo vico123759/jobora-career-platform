@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import secrets
-import resend
 import jwt 
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -16,24 +15,15 @@ from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, Veri
 from app.core.config import settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import hash_password, verify_password, create_access_token
+from app.core.email import EmailDeliveryError, send_email
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 def send_verification_email(to_email: str, code: str):
-    if not settings.RESEND_API_KEY:
-        print(f"[DEV] Verification code for {to_email}: {code}")
-        return
-    resend.api_key = settings.RESEND_API_KEY
     try:
-        response = resend.Emails.send({
-            "from": settings.EMAIL_FROM,
-            "to": [to_email],
-            "subject": "Verify your Jobora account",
-            "html": f"<p>Your verification code is: <strong>{code}</strong></p>",
-        })
-        print(f"[RESEND] Verification email sent to {to_email}: {response}")
-    except Exception as exc:
-        print(f"[RESEND ERROR] Failed to send verification email to {to_email}: {exc}")
+        send_email(to_email, "Verify your Jobora account", f"<p>Your verification code is: <strong>{code}</strong></p>")
+    except EmailDeliveryError:
+        raise
 
 def make_reset_code() -> str:
      return f"{secrets.randbelow(1_000_000):06d}"
@@ -45,20 +35,10 @@ def hash_code(code: str, secret: str) -> str:
         hashlib.sha256,
     ).hexdigest()
 def send_reset_email(to_email: str, code: str):
-    if not settings.RESEND_API_KEY:
-        print(f"[DEV] Password reset code for {to_email}: {code}")
-        return
-    resend.api_key = settings.RESEND_API_KEY
     try:
-        response = resend.Emails.send({
-            "from": settings.EMAIL_FROM,
-            "to": [to_email],
-            "subject": "Reset your Jobora password",
-            "html": f"<p>Your password reset code is:</p><p><strong>{code}</strong></p>"
-        })
-        print(f"[RESEND] Reset email sent to {to_email}: {response}")
-    except Exception as exc:
-     print(f"[RESEND ERROR] Failed to send reset email to {to_email}: {exc}")
+        send_email(to_email, "Reset your Jobora password", f"<p>Your password reset code is:</p><p><strong>{code}</strong></p>")
+    except EmailDeliveryError:
+        raise
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:
@@ -95,7 +75,10 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
     db.add(user)
     db.commit()
     db.refresh(user)
-    send_verification_email(user.email, raw_verification_code)
+    try:
+        send_verification_email(user.email, raw_verification_code)
+    except EmailDeliveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "Verification code sent to your email."}
 
 @router.post("/verify-email")
@@ -242,7 +225,10 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     user.reset_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
     db.commit()
 
-    send_reset_email(user.email, code)
+    try:
+        send_reset_email(user.email, code)
+    except EmailDeliveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "If that email exists, a reset code has been sent."}
 
 

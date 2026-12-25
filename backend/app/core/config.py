@@ -17,7 +17,12 @@ class Settings(BaseSettings):
     GEMINI_IMAGE_MODEL: str = "gemini-2.5-flash-image"
     UPLOAD_DIR: str = "./uploads"
     RESEND_API_KEY: str = ""
-    EMAIL_FROM: str = "Jobora <onboarding@resend.dev>"
+    BREVO_API_KEY: str = ""
+    SENDGRID_API_KEY: str = ""
+    EMAIL_PROVIDER: str = ""
+    EMAIL_FROM: str = ""
+    MAIL_FROM: str = ""
+    EMAIL_TIMEOUT_SECONDS: float = 10
     # Security: Account lockout & Rate limiting
     MAX_FAILED_LOGIN_ATTEMPTS: int = 5
     ACCOUNT_LOCKOUT_MINUTES: int = 15
