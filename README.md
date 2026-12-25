@@ -37,6 +37,7 @@ docker compose up -d db
 
 ### 4. Backend Setup
 ```powershell
+# Run this from the repository root.
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -46,11 +47,16 @@ uvicorn app.main:app --reload --port 8000
 API docs will be available at `http://localhost:8000/docs`.
 
 ### 5. Frontend Setup
+From the repository root, open a second terminal:
 ```powershell
+# Run this from the repository root.
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
+
+Set `VITE_API_BASE_URL` to the frontend-visible base URL for the backend API (for example, `http://localhost:8000/api/v1`) before starting Vite. `npm ci` uses `frontend/package-lock.json` for a reproducible install.
+
 Open `http://localhost:5173`.
 
 ## Running Tests
