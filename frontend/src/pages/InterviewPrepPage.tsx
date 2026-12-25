@@ -16,13 +16,17 @@ export function InterviewPrepPage() {
   const askFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setFeedback(null);
     try {
       const prompt = `Conduct a ${track} evaluation for a ${role} role. Candidate response: "${answer}". Score strictly on Strengths, Weaknesses, Technical Accuracy, Communication, and suggest a stronger sample answer.`;
       const res = await apiFetch<{ reply: string }>('/ai/chat', {
         method: 'POST',
         body: JSON.stringify({ message: prompt, mode: 'interview' }),
       });
+      if (!res || typeof res.reply !== 'string' || !res.reply.trim()) {
+        setFeedback('The service returned no evaluation response. Please retry.');
+        setCanRetry(true);
+        return;
+      }
       setFeedback(res.reply);
       setCanRetry(false);
     } catch (err: any) {
@@ -62,6 +66,7 @@ export function InterviewPrepPage() {
           {!answer.trim() && <p className="text-xs text-zinc-400">Paste an answer to enable evaluation.</p>}
         </div>
       </form>
+      {loading && <p className="text-xs text-purple-300" role="status">Updating evaluation…</p>}
       {feedback && (
         <div className="p-5 rounded-xl bg-[#191922] border border-zinc-800 text-sm text-zinc-200">
           <MarkdownRenderer content={feedback} />

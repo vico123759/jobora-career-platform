@@ -46,7 +46,16 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (!res.ok) {
     let data: any = null;
-    try { data = await res.json(); } catch { /* ignore */ }
+    try {
+      data = await res.json();
+    } catch {
+      throw new ApiError(
+        `Server returned a malformed or non-JSON response (${res.status}). Please try again.`,
+        res.status,
+        'MALFORMED_RESPONSE',
+        res.status === 429 || res.status >= 500,
+      );
+    }
     const detail = data?.detail && typeof data.detail === 'object' ? data.detail : data;
     throw new ApiError(errorMessage(res.status, data), res.status, detail?.code, Boolean(detail?.retryable));
   }
