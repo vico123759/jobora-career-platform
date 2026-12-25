@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import './Layout.css';
 import {
-  Menu, X, Sun, Moon, ArrowUp, Briefcase, LayoutDashboard, Search, Sparkles,
+  Menu, X, ArrowUp, Briefcase, LayoutDashboard, Search, Sparkles,
   BookOpen, Calendar, Building2, FileText, BarChart3, Settings, HelpCircle, Compass, Mic
 } from 'lucide-react';
 
@@ -45,10 +45,6 @@ const NAV = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = localStorage.getItem('jobora_theme');
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
-  });
   const [q, setQ] = useState('');
   const [searchRes, setSearchRes] = useState<any>(null);
   const [cookieDismissed, setCookieDismissed] = useState(() => localStorage.getItem('jobora_cookie') === '1');
@@ -77,12 +73,11 @@ export function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = theme;
-    root.classList.toggle('dark', theme === 'dark');
-    root.classList.toggle('light', theme === 'light');
-    document.body.dataset.theme = theme;
-    localStorage.setItem('jobora_theme', theme);
-  }, [theme]);
+    root.dataset.theme = 'dark';
+    root.classList.add('dark');
+    root.classList.remove('light');
+    document.body.dataset.theme = 'dark';
+  }, []);
 
   useEffect(() => {
     const closeAccountOnOutsidePress = (event: PointerEvent) => {
@@ -116,10 +111,6 @@ export function Layout({ children }: { children: ReactNode }) {
     localStorage.removeItem('jobora_user');
     setAccountOpen(false);
     navigate('/auth');
-  };
-
-  const toggleTheme = () => {
-    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   };
 
   const runSearch = async (e: React.FormEvent) => {
@@ -176,9 +167,6 @@ export function Layout({ children }: { children: ReactNode }) {
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-400" />
             </form>
           </div>
-          <button onClick={toggleTheme} className="p-2 rounded-lg border border-zinc-300 dark:border-zinc-700" aria-label="Toggle theme">
-            {theme === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
           {token && (
             <div className="jobora-account" ref={accountContainerRef}>
               <button
