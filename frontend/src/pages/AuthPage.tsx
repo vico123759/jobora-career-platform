@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE, apiFetch } from '../lib/api';
+import { apiFetch } from '../lib/api';
 import { Check, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { AuthMascot } from '../components/AuthMascot';
 import './AuthPage.css';
@@ -30,32 +30,6 @@ useEffect(() => {
       setMode('reset');
     }
 
-    const fragmentParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const oauthStatus = fragmentParams.get('oauth');
-    if (oauthStatus === 'error') {
-      setError(fragmentParams.get('message') || 'Google sign-in failed. Please try again.');
-      window.history.replaceState({}, '', window.location.pathname + window.location.search);
-      return;
-    }
-    if (oauthStatus === 'success') {
-      const oauthToken = fragmentParams.get('access_token');
-      if (!oauthToken) {
-        setError('Google sign-in completed without a session token.');
-        window.history.replaceState({}, '', window.location.pathname + window.location.search);
-        return;
-      }
-      localStorage.setItem('jobora_token', oauthToken);
-      window.history.replaceState({}, '', window.location.pathname + window.location.search);
-      apiFetch<{ id: number; email: string; full_name: string }>('/auth/me')
-        .then((user) => {
-          localStorage.setItem('jobora_user', JSON.stringify(user));
-          navigate('/dashboard');
-        })
-        .catch((err: any) => {
-          localStorage.removeItem('jobora_token');
-          setError(err.message || 'Google sign-in could not establish a session.');
-        });
-    }
   }, []);
 
   useEffect(() => {
@@ -204,15 +178,6 @@ useEffect(() => {
             </div>
           )}
 
-       {(mode === 'login' || mode === 'register') && (
-          <button
-            type="button"
-            onClick={() => { window.location.href = `${API_BASE}/auth/google/login`; }}
-            className="w-full mb-4 px-4 py-2.5 rounded-lg border border-zinc-600 bg-white text-zinc-900 text-sm font-semibold hover:bg-zinc-100"
-          >
-            Continue with Google
-          </button>
-       )}
        {error && <div className="mb-4 p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-sm">{error}</div>}
        {info && (
           <div className="mb-4 p-3 rounded-lg bg-emerald-950/60 border border-emerald-800 text-emerald-300 text-sm">

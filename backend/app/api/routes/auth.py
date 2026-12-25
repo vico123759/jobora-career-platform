@@ -1,12 +1,8 @@
 import hashlib
 import hmac
 import secrets
-import base64
-from urllib.parse import urlencode, quote
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import RedirectResponse
-import httpx
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -22,127 +18,6 @@ from app.core.email import EmailDeliveryError, send_email
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
-GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
-GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
-OAUTH_STATE_COOKIE = "jobora_oauth_state"
-OAUTH_VERIFIER_COOKIE = "jobora_oauth_verifier"
-
-
-def _oauth_cookie_secure() -> bool:
-    return settings.ENVIRONMENT.lower() == "production"
-
-
-def _oauth_redirect_error(message: str) -> RedirectResponse:
-    frontend_url = settings.FRONTEND_URL.rstrip("/") or "http://localhost:5173"
-    return RedirectResponse(url=f"{frontend_url}/auth#oauth=error&message={quote(message, safe='')}", status_code=302)
-
-
-@router.get("/google/login")
-def google_login():
-    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET or not settings.GOOGLE_REDIRECT_URI:
-        raise HTTPException(status_code=503, detail="Google OAuth is not configured.")
-
-    state = secrets.token_urlsafe(32)
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    params = urlencode({
-        "client_id": settings.GOOGLE_CLIENT_ID,
-        "redirect_uri": settings.GOOGLE_REDIRECT_URI,
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-        "code_challenge": challenge,
-        "code_challenge_method": "S256",
-        "prompt": "select_account",
-    })
-    response = RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
-    response.set_cookie(OAUTH_STATE_COOKIE, state, httponly=True, secure=_oauth_cookie_secure(), samesite="lax", max_age=600)
-    response.set_cookie(OAUTH_VERIFIER_COOKIE, verifier, httponly=True, secure=_oauth_cookie_secure(), samesite="lax", max_age=600)
-    return response
-
-
-@router.get("/google/callback")
-def google_callback(request: Request, code: str = "", state: str = "", db: Session = Depends(get_db)):
-    if not code or not state:
-        return _oauth_redirect_error("Google OAuth did not return a valid authorization response.")
-
-    expected_state = request.cookies.get(OAUTH_STATE_COOKIE)
-    verifier = request.cookies.get(OAUTH_VERIFIER_COOKIE)
-    if not expected_state or not hmac.compare_digest(state, expected_state) or not verifier:
-        return _oauth_redirect_error("Google OAuth state validation failed.")
-
-    try:
-        with httpx.Client(timeout=10.0) as client:
-            token_response = client.post(GOOGLE_TOKEN_URL, data={
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                "code": code,
-                "code_verifier": verifier,
-                "grant_type": "authorization_code",
-                "redirect_uri": settings.GOOGLE_REDIRECT_URI,
-            })
-            if not token_response.is_success:
-                return _oauth_redirect_error("Google OAuth code exchange failed.")
-            tokens = token_response.json()
-            access_token = tokens.get("access_token")
-            id_token = tokens.get("id_token")
-            if not access_token:
-                return _oauth_redirect_error("Google did not return an access token.")
-
-            userinfo_response = client.get(GOOGLE_USERINFO_URL, headers={"Authorization": f"Bearer {access_token}"})
-            if not userinfo_response.is_success:
-                return _oauth_redirect_error("Google account verification failed.")
-            google_user = userinfo_response.json()
-
-            if id_token:
-                tokeninfo_response = client.get(GOOGLE_TOKENINFO_URL, params={"id_token": id_token})
-                if tokeninfo_response.is_success:
-                    tokeninfo = tokeninfo_response.json()
-                    if tokeninfo.get("aud") != settings.GOOGLE_CLIENT_ID or tokeninfo.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
-                        return _oauth_redirect_error("Google identity verification failed.")
-    except (httpx.HTTPError, ValueError):
-        return _oauth_redirect_error("Google OAuth service is temporarily unavailable.")
-
-    google_sub = str(google_user.get("sub") or "")
-    email = str(google_user.get("email") or "").strip().lower()
-    email_verified = google_user.get("email_verified") is True
-    if not google_sub or not email or not email_verified:
-        return _oauth_redirect_error("A verified Google email is required.")
-
-    user = db.query(User).filter(User.google_sub == google_sub).first()
-    if not user:
-        user = db.query(User).filter(User.email == email).first()
-        if user:
-            if not user.is_verified:
-                return _oauth_redirect_error("Linking requires an existing verified Jobora account.")
-            user.google_sub = google_sub
-        else:
-            user = User(
-                email=email,
-                full_name=str(google_user.get("name") or email.split("@")[0])[:150],
-                hashed_password=None,
-                google_sub=google_sub,
-                auth_provider="google",
-                is_verified=True,
-            )
-            db.add(user)
-    db.commit()
-    db.refresh(user)
-
-    app_token = create_access_token(str(user.id))
-    frontend_url = settings.FRONTEND_URL.rstrip("/") or "http://localhost:5173"
-    response = RedirectResponse(
-        url=f"{frontend_url}/auth#oauth=success&access_token={quote(app_token, safe='')}",
-        status_code=302,
-    )
-    response.delete_cookie(OAUTH_STATE_COOKIE, secure=_oauth_cookie_secure(), httponly=True, samesite="lax")
-    response.delete_cookie(OAUTH_VERIFIER_COOKIE, secure=_oauth_cookie_secure(), httponly=True, samesite="lax")
-    return response
-
-
 def send_verification_email(to_email: str, code: str):
     try:
         send_email(to_email, "Verify your Jobora account", f"<p>Your verification code is: <strong>{code}</strong></p>")
