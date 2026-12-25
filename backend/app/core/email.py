@@ -17,9 +17,8 @@ class EmailDeliveryError(Exception):
 
 
 def _provider_credentials() -> tuple[str, str] | None:
-    configured = settings.EMAIL_PROVIDER.strip().lower()
+    configured = settings.EMAIL_PROVIDER.strip().lower() or "brevo"
     providers = (
-        ("resend", settings.RESEND_API_KEY.strip()),
         ("brevo", settings.BREVO_API_KEY.strip()),
         ("sendgrid", settings.SENDGRID_API_KEY.strip()),
     )
@@ -52,15 +51,12 @@ def send_email(to_email: str, subject: str, html: str) -> None:
     if not sender_address:
         raise EmailDeliveryError(503, "Email delivery is unavailable: EMAIL_FROM or MAIL_FROM is not configured.")
 
-    if provider == "resend":
-        url = "https://api.resend.com/emails"
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-        payload = {"from": sender, "to": [to_email], "subject": subject, "html": html}
-    elif provider == "brevo":
+    if provider == "brevo":
         url = "https://api.brevo.com/v3/smtp/email"
         headers = {"api-key": api_key, "Content-Type": "application/json"}
+        sender_name, sender_address = parseaddr(sender)
         payload = {
-            "sender": {"email": sender_address},
+            "sender": {"name": sender_name, "email": sender_address} if sender_name else {"email": sender_address},
             "to": [{"email": to_email}],
             "subject": subject,
             "htmlContent": html,
@@ -81,8 +77,8 @@ def send_email(to_email: str, subject: str, html: str) -> None:
     except httpx.TimeoutException:
         logger.error("Email provider request timed out: provider=%s", provider)
         raise EmailDeliveryError(503, f"{provider} email delivery timed out.")
-    except httpx.HTTPError:
-        logger.error("Email provider transport failure: provider=%s", provider)
+    except httpx.HTTPError as exc:
+        logger.error("Email provider transport failure: provider=%s error_type=%s", provider, type(exc).__name__)
         raise EmailDeliveryError(503, f"{provider} email delivery is temporarily unavailable.")
 
     logger.info("Email provider response: provider=%s status=%s", provider, response.status_code)

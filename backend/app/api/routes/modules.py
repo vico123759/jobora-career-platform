@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.db.session import get_db
-from app.core.config import settings
+from app.core.config import DEFAULT_GEMINI_MODEL, settings
 from app.models.models import (
     User, JobOpportunity, Company, CalendarEvent, Application,
     StudyProgress, ResearchReport, GeneratedImage, CookieConsent
@@ -24,6 +24,10 @@ router = APIRouter(tags=["Core Modules"])
 logger = logging.getLogger("jobora.ai")
 ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+def configured_gemini_model() -> str:
+    return settings.GEMINI_MODEL.strip() or DEFAULT_GEMINI_MODEL
 
 
 def gemini_provider_error(resp: httpx.Response) -> tuple[str, str]:
@@ -270,7 +274,7 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
             finish_reason = None
             async with httpx.AsyncClient(timeout=timeout) as client:
                 try:
-                    resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body, stream=True)
+                    resp, selected_model = await gemini_with_fallback(client, configured_gemini_model(), request_body, stream=True)
                 except (httpx.TimeoutException, httpx.TransportError):
                     yield f"event: error\ndata: {json.dumps(gemini_structured_error(504, 'TIMEOUT', 'Gemini timed out. Please retry.', True))}\n\n"
                     return
@@ -303,7 +307,7 @@ async def jobora_ai_chat(payload: AIChatRequest, current_user: User = Depends(ge
     started_at = time.perf_counter()
     async with httpx.AsyncClient(timeout=timeout) as client:
         try:
-            resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body)
+            resp, selected_model = await gemini_with_fallback(client, configured_gemini_model(), request_body)
         except (httpx.TimeoutException, httpx.TransportError):
             raise HTTPException(status_code=504, detail=gemini_structured_error(504, "TIMEOUT", "Gemini timed out. Please retry.", True))
     if resp.status_code != 200:
@@ -341,7 +345,7 @@ async def run_deep_research(payload: ResearchRequest, current_user: User = Depen
             finish_reason = None
             async with httpx.AsyncClient(timeout=timeout) as client:
                 try:
-                    resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body, stream=True)
+                    resp, selected_model = await gemini_with_fallback(client, configured_gemini_model(), request_body, stream=True)
                 except (httpx.TimeoutException, httpx.TransportError):
                     yield f"event: error\ndata: {json.dumps(gemini_structured_error(504, 'TIMEOUT', 'Gemini timed out. Please retry.', True))}\n\n"
                     return
@@ -379,7 +383,7 @@ async def run_deep_research(payload: ResearchRequest, current_user: User = Depen
     started_at = time.perf_counter()
     async with httpx.AsyncClient(timeout=timeout) as client:
         try:
-            resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_MODEL, request_body)
+            resp, selected_model = await gemini_with_fallback(client, configured_gemini_model(), request_body)
         except (httpx.TimeoutException, httpx.TransportError):
             raise HTTPException(status_code=504, detail=gemini_structured_error(504, "TIMEOUT", "Gemini timed out. Please retry.", True))
     if resp.status_code != 200:
@@ -414,7 +418,7 @@ async def generate_image(payload: ImageGenRequest, current_user: User = Depends(
     started_at = time.perf_counter()
     async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
         try:
-            resp, selected_model = await gemini_with_fallback(client, settings.GEMINI_IMAGE_MODEL, request_body)
+            resp, selected_model = await gemini_with_fallback(client, configured_gemini_model(), request_body)
         except (httpx.TimeoutException, httpx.TransportError):
             raise HTTPException(status_code=504, detail=gemini_structured_error(504, "TIMEOUT", "Gemini timed out. Please retry.", True))
     if resp.status_code != 200:

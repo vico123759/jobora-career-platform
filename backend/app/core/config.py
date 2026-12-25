@@ -1,6 +1,9 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Jobora API"
     API_V1_PREFIX: str = "/api/v1"
@@ -12,14 +15,12 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173"
     ALLOWED_HOSTS: str = "localhost,127.0.0.1,*"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-3.5-flash"
+    GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
     GEMINI_FALLBACK_MODEL: str = ""
-    GEMINI_IMAGE_MODEL: str = "gemini-2.5-flash-image"
     UPLOAD_DIR: str = "./uploads"
-    RESEND_API_KEY: str = ""
     BREVO_API_KEY: str = ""
     SENDGRID_API_KEY: str = ""
-    EMAIL_PROVIDER: str = ""
+    EMAIL_PROVIDER: str = "brevo"
     EMAIL_FROM: str = ""
     MAIL_FROM: str = ""
     EMAIL_TIMEOUT_SECONDS: float = 10
