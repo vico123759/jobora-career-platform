@@ -26,7 +26,10 @@ const NAV = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [dark, setDark] = useState(true);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('jobora_theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'dark';
+  });
   const [q, setQ] = useState('');
   const [searchRes, setSearchRes] = useState<any>(null);
   const [cookieDismissed, setCookieDismissed] = useState(() => localStorage.getItem('jobora_cookie') === '1');
@@ -50,6 +53,15 @@ export function Layout({ children }: { children: ReactNode }) {
     .slice(0, 2)
     .map((part: string) => part[0]?.toUpperCase())
     .join('') || 'JU';
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('light', theme === 'light');
+    document.body.dataset.theme = theme;
+    localStorage.setItem('jobora_theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -76,8 +88,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const toggleTheme = () => {
-    setDark(!dark);
-    document.documentElement.classList.toggle('dark');
+    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   };
 
   const runSearch = async (e: React.FormEvent) => {
@@ -130,7 +141,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </form>
           </div>
           <button onClick={toggleTheme} className="p-2 rounded-lg border border-zinc-300 dark:border-zinc-700" aria-label="Toggle theme">
-            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {theme === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
           </button>
           {token && (
             <div className="jobora-account">

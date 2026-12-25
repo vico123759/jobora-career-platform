@@ -12,6 +12,23 @@
   --jobora-motion-standard: 320ms;
 }
 
+:root[data-theme="light"] {
+  --jobora-bg: #eef4f1;
+  --jobora-secondary-text: #53645d;
+  --jobora-card: rgba(10, 15, 13, 0.05);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme="light"] body,
+html[data-theme="light"] {
+  background: #eef4f1;
+  color: #0A0F0D;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -48,6 +65,54 @@ textarea:focus-visible {
 .jobora-layout {
   background: #0A0F0D;
   color: #eef8f3;
+}
+
+:root[data-theme="light"] .jobora-layout {
+  background: #eef4f1;
+  color: #0A0F0D;
+}
+
+html[data-theme="light"] .jobora-layout {
+  background: #eef4f1 !important;
+  color: #0A0F0D !important;
+}
+
+html[data-theme="light"] .jobora-layout main {
+  background:
+    radial-gradient(circle at 82% 8%, rgba(61,255,176,.12), transparent 26rem),
+    #eef4f1 !important;
+  color: #0A0F0D;
+}
+
+html[data-theme="light"] .jobora-layout .jobora-sidebar,
+html[data-theme="light"] .jobora-layout .jobora-header {
+  background: rgba(238,244,241,.92);
+  color: #0A0F0D;
+  border-color: rgba(61,255,176,.34);
+}
+
+html[data-theme="light"] .jobora-layout .jobora-nav-link {
+  color: #53645d;
+}
+
+html[data-theme="light"] .jobora-layout .jobora-nav-link:hover {
+  color: #0A0F0D;
+  background: rgba(61,255,176,.13);
+}
+
+html[data-theme="light"] .jobora-layout [class*="bg-[#191922]"],
+html[data-theme="light"] .jobora-layout [class*="bg-[#111116]"] {
+  background: rgba(255,255,255,.78) !important;
+  border-color: rgba(61,255,176,.28) !important;
+  box-shadow: 0 18px 50px rgba(10,15,13,.08);
+}
+
+html[data-theme="light"] .jobora-layout input,
+html[data-theme="light"] .jobora-layout textarea,
+html[data-theme="light"] .jobora-layout select {
+  background: rgba(255,255,255,.9);
+  border-color: rgba(83,100,93,.32);
+  color: #0A0F0D;
 }
 
 .jobora-layout main {
