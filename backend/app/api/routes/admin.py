@@ -19,6 +19,7 @@ from app.models.models import (
 from app.schemas.schemas import (
     AcademyCourseCreate,
     AcademyCourseOut,
+    AcademyCourseUpdate,
     AdminAuditLogOut,
     CareerPathCreate,
     CareerPathOut,
