@@ -5,7 +5,13 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.models import Application, ApplicationHistory, User
-from app.schemas.schemas import ApplicationCreate, ApplicationUpdate, ApplicationOut, ALLOWED_STATUSES
+from app.schemas.schemas import (
+    ApplicationCreate,
+    ApplicationUpdate,
+    ApplicationOut,
+    ALLOWED_STATUSES,
+)
+from app.models.models import Application, ApplicationHistory, User, Resume
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/applications", tags=["Applications"])
@@ -36,7 +42,19 @@ def create_application(
     st = payload.status.lower()
     if st not in ALLOWED_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {sorted(ALLOWED_STATUSES)}")
-    app_row = Application(user_id=current_user.id, **{**payload.model_dump(), "status": st})
+
+    # Validate resume_id belongs to current user if provided
+    if payload.resume_id is not None:
+        resume = (
+            db.query(Resume)
+            .filter(Resume.id == payload.resume_id, Resume.user_id == current_user.id)
+            .first()
+        )
+        if not resume:
+            raise HTTPException(status_code=400, detail="Resume not found or not owned by user.")
+
+    data = {**payload.model_dump(), "status": st}
+    app_row = Application(user_id=current_user.id, **data)
     db.add(app_row)
     db.flush()
     db.add(ApplicationHistory(application_id=app_row.id, old_status=None, new_status=st))

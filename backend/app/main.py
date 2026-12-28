@@ -2,17 +2,31 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
-from app.core.config import settings
+from app.core.config import is_production_env, settings
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.db.session import Base, engine
-from app.api.routes import auth, applications, dashboard, documents, modules
+from app.api.routes import (
+    admin,
+    academy,
+    applications,
+    auth,
+    dashboard,
+    documents,
+    matching,
+    modules,
+    outreach,
+    resumes,
+    tutor,
+)
 
-is_prod = settings.ENVIRONMENT.lower() == "production"
+is_prod = is_production_env(settings.ENVIRONMENT)
 
 if is_prod and settings.JWT_SECRET_KEY == "change-me-in-production-env":
     raise RuntimeError("SECURITY ERROR: JWT_SECRET_KEY must be set to a strong random value in production.")
 
-Base.metadata.create_all(bind=engine)
+# In production, schema changes must flow through Alembic migrations unless explicitly opted in.
+if not is_prod or settings.AUTO_CREATE_TABLES:
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -93,6 +107,12 @@ app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(dashboard.router, prefix=settings.API_V1_PREFIX)
 app.include_router(documents.router, prefix=settings.API_V1_PREFIX)
 app.include_router(modules.router, prefix=settings.API_V1_PREFIX)
+app.include_router(resumes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(matching.router, prefix=settings.API_V1_PREFIX)
+app.include_router(outreach.router, prefix=settings.API_V1_PREFIX)
+app.include_router(academy.router, prefix=settings.API_V1_PREFIX)
+app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
+app.include_router(tutor.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/health")

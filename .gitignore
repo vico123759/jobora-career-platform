@@ -12,7 +12,12 @@ dist/
 
 # Environment & secrets
 .env
+.env.*
+.env*
 *.local
+/secrets/
+**/secrets/
+*secret*
 
 # Uploads & OS
 uploads/

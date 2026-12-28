@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.models import (
     User, Application, Company, CalendarEvent, StudyProgress,
-    ResearchReport, GeneratedImage, AIConversation, Document
+    ResearchReport, GeneratedImage, AIConversation, Document, Resume
 )
 from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest, PreferencesIn
 from app.core.config import settings
@@ -192,9 +192,22 @@ def export_all_user_data(current_user: User = Depends(get_current_user), db: Ses
     images = db.query(GeneratedImage).filter(GeneratedImage.user_id == current_user.id).all()
     convos = db.query(AIConversation).filter(AIConversation.user_id == current_user.id).all()
     docs = db.query(Document).filter(Document.user_id == current_user.id).all()
+    resumes = db.query(Resume).filter(Resume.user_id == current_user.id).all()
     return {
         "user": {"id": current_user.id, "email": current_user.email, "full_name": current_user.full_name, "marketing_consent": current_user.marketing_consent},
-        "applications": [{"id": a.id, "company": a.company_name, "role": a.job_title, "status": a.status} for a in apps],
+        "applications": [
+            {
+                "id": a.id,
+                "company": a.company_name,
+                "role": a.job_title,
+                "status": a.status,
+                "match_score": a.match_score,
+                "recruiter_email": a.recruiter_email,
+                "email_subject": a.email_subject,
+                "resume_id": a.resume_id,
+            }
+            for a in apps
+        ],
         "companies": [{"id": c.id, "name": c.name, "industry": c.industry} for c in companies],
         "calendar_events": [{"id": e.id, "title": e.title, "start_time": e.start_time.isoformat()} for e in events],
         "study_progress": [{"subject": p.subject, "lesson": p.lesson_slug, "completed": p.completed} for p in progress],
@@ -202,6 +215,19 @@ def export_all_user_data(current_user: User = Depends(get_current_user), db: Ses
         "generated_images": [{"id": i.id, "prompt": i.prompt} for i in images],
         "ai_conversations": [{"id": c.id, "title": c.title, "mode": c.mode} for c in convos],
         "documents": [{"id": d.id, "filename": d.filename, "category": d.category} for d in docs],
+        "resumes": [
+            {
+                "id": r.id,
+                "title": r.title,
+                "source_type": r.source_type,
+                "work_mode_preference": r.work_mode_preference,
+                "preferred_locations": r.preferred_locations,
+                "is_default": r.is_default,
+                "parsed_text": r.parsed_text,
+                "structured_json": r.structured_json,
+            }
+            for r in resumes
+        ],
     }
 
 

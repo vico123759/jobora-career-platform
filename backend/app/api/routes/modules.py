@@ -19,10 +19,10 @@ from app.schemas.schemas import (
     AIChatRequest, ResearchRequest, ImageGenRequest, StudyProgressUpdate, CookieConsentIn
 )
 from app.api.deps import get_current_user
+from app.services.jobs.service import search_jobs_unified
 
 router = APIRouter(tags=["Core Modules"])
 logger = logging.getLogger("jobora.ai")
-ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -445,72 +445,35 @@ def save_cookie_consent(payload: CookieConsentIn, db: Session = Depends(get_db))
     db.add(row)
     db.commit()
     return {"status": "recorded"}
+
+
 @router.get("/jobs/search")
-async def search_arbeitnow_jobs(
+async def search_jobs(
     query: str = Query("", description="Keyword, e.g. backend, python, software"),
     q: str = Query("", description="Backward-compatible keyword alias"),
     location: str = Query("", description="Optional location filter"),
     remote_only: bool = Query(False, description="Set true for remote jobs only"),
     visa_sponsorship: bool = Query(False, description="Set true for visa sponsorship"),
     page: int = Query(1, ge=1),
+    sources: str = Query("", description="Comma-separated source slugs (arbeitnow, jobicy, remoteok)"),
+    refresh: bool = Query(False, description="Force refresh from live sources instead of cache"),
+    db: Session = Depends(get_db),
 ):
     keyword = (query or q).strip()
     location_filter = location.strip()
     if not keyword and not location_filter:
         raise HTTPException(status_code=400, detail={"provider": "Jobora", "status": 400, "code": "EMPTY_QUERY", "message": "Enter a job title, company, or location.", "retryable": False})
-    params = {"page": page}
-    if visa_sponsorship:
-        params["visa_sponsorship"] = "true"
 
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0)) as client:
-            resp = await client.get(ARBEITNOW_URL, params=params)
-    except (httpx.TimeoutException, httpx.TransportError) as exc:
-        logger.warning("Arbeitnow request failed: %s", exc)
-        raise HTTPException(status_code=504, detail={"provider": "Arbeitnow", "status": 504, "code": "TIMEOUT", "message": "Job provider timed out. Please retry.", "retryable": True})
+    source_list = [s.strip() for s in sources.split(",") if s.strip()] if sources else None
 
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail={"provider": "Arbeitnow", "status": resp.status_code, "code": "UPSTREAM_ERROR", "message": "Job provider request failed.", "retryable": resp.status_code in (429, 502, 503, 504)},
-        )
-
-    try:
-        jobs = resp.json().get("data", [])
-    except Exception:
-        raise HTTPException(status_code=502, detail={"provider": "Arbeitnow", "status": 502, "code": "INVALID_RESPONSE", "message": "Job provider returned an invalid response.", "retryable": True})
-    keyword_lower = keyword.lower()
-    location_lower = location.strip().lower()
-
-    results = []
-    for job in jobs:
-        if remote_only and not job.get("remote"):
-            continue
-        if location_lower:
-            job_location = str(job.get("location") or "").lower()
-            if location_lower not in job_location and not (location_lower in ("remote", "anywhere") and job.get("remote")):
-                continue
-        if keyword_lower:
-            haystack = " ".join([
-                job.get("title", ""),
-                job.get("company_name", ""),
-                " ".join(job.get("tags", [])),
-                job.get("location", ""),
-            ]).lower()
-            if keyword_lower not in haystack:
-                continue
-
-        results.append({
-            "slug": job.get("slug"),
-            "title": job.get("title"),
-            "company": job.get("company_name"),
-            "location": job.get("location"),
-            "remote": job.get("remote"),
-            "tags": job.get("tags", []),
-            "job_types": job.get("job_types", []),
-            "apply_link": job.get("url"),
-            "description": job.get("description"),
-            "created_at": job.get("created_at"),
-        })
-
-    return {"count": len(results), "jobs": results}
+    result = await search_jobs_unified(
+        db,
+        query=keyword,
+        location=location_filter,
+        remote_only=remote_only,
+        visa_sponsorship=visa_sponsorship,
+        sources=source_list,
+        page=page,
+        refresh=refresh,
+    )
+    return result
