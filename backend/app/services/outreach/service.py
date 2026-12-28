@@ -17,7 +17,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.email import send_email
-from app.models.models import Application, JobOpportunity, OutreachMessage, Resume, User
+from app.models.models import (
+    Application,
+    EmailSuppression,
+    JobOpportunity,
+    OutreachMessage,
+    Resume,
+    User,
+)
 
 logger = logging.getLogger("jobora.outreach")
 
