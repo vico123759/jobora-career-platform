@@ -16,7 +16,7 @@ from app.models.models import (
 )
 from app.schemas.schemas import (
     CompanyCreate, CompanyOut, CalendarEventCreate, CalendarEventOut,
-    AIChatRequest, ResearchRequest, ImageGenRequest, StudyProgressUpdate, CookieConsentIn
+    AIChatRequest, ResearchRequest, ImageGenRequest, StudyProgressModuleUpdate, CookieConsentIn
 )
 from app.api.deps import get_current_user
 from app.services.jobs.service import search_jobs_unified
@@ -192,7 +192,7 @@ def get_study_progress(current_user: User = Depends(get_current_user), db: Sessi
 
 
 @router.post("/study/progress")
-def update_study_progress(payload: StudyProgressUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_study_progress(payload: StudyProgressModuleUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     row = db.query(StudyProgress).filter(
         StudyProgress.user_id == current_user.id,
         StudyProgress.subject == payload.subject,

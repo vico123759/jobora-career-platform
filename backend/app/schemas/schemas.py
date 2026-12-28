@@ -148,7 +148,7 @@ class ImageGenRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=1000)
 
 
-class StudyProgressUpdate(BaseModel):
+class StudyProgressModuleUpdate(BaseModel):
     subject: str
     lesson_slug: str
     completed: bool = True

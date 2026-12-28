@@ -30,6 +30,7 @@ from app.schemas.schemas import (
     AcademyQuizOut,
     CertificateOut,
     StudyProgressOut,
+    StudyProgressUpdate,
 )
 from app.services.academy.service import AcademyService
 
