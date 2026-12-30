@@ -34,30 +34,23 @@ def _ensure_postgresql_version_column_length(connection) -> None:
     if connection.dialect.name != "postgresql":
         return
 
-    inspector = inspect(connection)
-    if not inspector.has_table("alembic_version"):
-        return
-
-    version_column = next(
-        (
-            column
-            for column in inspector.get_columns("alembic_version")
-            if column["name"] == "version_num"
-        ),
-        None,
-    )
-    if version_column is None:
-        return
-
-    if getattr(version_column.get("type"), "length", None) == 128:
-        return
-
-    connection.execute(
-        text(
-            "ALTER TABLE alembic_version "
-            "ALTER COLUMN version_num TYPE VARCHAR(128)"
+    if not inspect(connection).has_table("alembic_version"):
+        # Fresh database: Alembic would create this as VARCHAR(32), too short
+        # for our revision ids, so create it first.
+        connection.execute(
+            text(
+                "CREATE TABLE alembic_version ("
+                "version_num VARCHAR(128) NOT NULL, "
+                "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+            )
         )
-    )
+    else:
+        connection.execute(
+            text(
+                "ALTER TABLE alembic_version "
+                "ALTER COLUMN version_num TYPE VARCHAR(128)"
+            )
+        )
     connection.commit()
 
 
