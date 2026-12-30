@@ -74,7 +74,7 @@ export function ApplicationsPage() {
   const exportCsv = () => {
     const token = localStorage.getItem('jobora_token');
     apiFetch('/applications/export/csv', { method: 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      .then((r) => r.blob())
+      .then((r: any) => r.blob())
       .then((blob) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
