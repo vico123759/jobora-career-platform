@@ -1,5 +1,5 @@
 from logging.config import fileConfig
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine, inspect, pool, text
 from alembic import context
 from app.core.config import build_engine_options, settings
 from app.db.session import Base
@@ -23,9 +23,42 @@ def run_migrations_offline():
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
+        version_table="alembic_version",
+        version_table_num_length=128,
     )
     with context.begin_transaction():
         context.run_migrations()
+
+
+def _ensure_postgresql_version_column_length(connection) -> None:
+    if connection.dialect.name != "postgresql":
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("alembic_version"):
+        return
+
+    version_column = next(
+        (
+            column
+            for column in inspector.get_columns("alembic_version")
+            if column["name"] == "version_num"
+        ),
+        None,
+    )
+    if version_column is None:
+        return
+
+    if getattr(version_column.get("type"), "length", None) == 128:
+        return
+
+    connection.execute(
+        text(
+            "ALTER TABLE alembic_version "
+            "ALTER COLUMN version_num TYPE VARCHAR(128)"
+        )
+    )
+    connection.commit()
 
 
 def run_migrations_online():
@@ -37,10 +70,13 @@ def run_migrations_online():
         connect_args=opts["connect_args"],
     )
     with connectable.connect() as connection:
+        _ensure_postgresql_version_column_length(connection)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            version_table="alembic_version",
+            version_table_num_length=128,
         )
         with context.begin_transaction():
             context.run_migrations()
