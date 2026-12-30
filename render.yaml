@@ -11,8 +11,28 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        sync: false
+        value: https://jobora-frontend.onrender.com
       - key: ALLOWED_HOSTS
-        sync: false
+        value: jobora-api.onrender.com
       - key: GEMINI_API_KEY
         sync: false
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  - type: web
+    name: jobora-frontend
+    env: docker
+    rootDir: frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://jobora-api.onrender.com/api/v1
+
+databases:
+  - name: jobora-db
+    databaseName: jobora_db
+    user: jobora
+    plan: free

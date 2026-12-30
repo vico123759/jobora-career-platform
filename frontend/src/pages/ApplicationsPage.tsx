@@ -73,8 +73,7 @@ export function ApplicationsPage() {
 
   const exportCsv = () => {
     const token = localStorage.getItem('jobora_token');
-    const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-    fetch(`${base}/applications/export/csv`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    apiFetch('/applications/export/csv', { method: 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then((r) => r.blob())
       .then((blob) => {
         const url = URL.createObjectURL(blob);

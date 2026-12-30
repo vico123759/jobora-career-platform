@@ -1,4 +1,7 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+if (!API_BASE) {
+  throw new Error('VITE_API_BASE_URL must be set. Example: https://jobora-api.onrender.com/api/v1');
+}
 
 function errorMessage(status: number, data: any): string {
   if (typeof data?.detail === 'string') return data.detail;

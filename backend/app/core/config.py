@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "change-me-in-production-env"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    CORS_ORIGINS: str = "http://localhost:5173"
+    CORS_ORIGINS: str = ""
     ALLOWED_HOSTS: str = "localhost,127.0.0.1,*"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL

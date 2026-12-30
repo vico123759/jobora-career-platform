@@ -7,7 +7,7 @@ interface DocItem { id: number; filename: string; category: string; file_size: n
 export function DocumentsPage() {
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
-  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+  const base = import.meta.env.VITE_API_BASE_URL || 'https://jobora-api.onrender.com/api/v1';
 
   const load = () => apiFetch<DocItem[]>('/documents').then(setDocs).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
