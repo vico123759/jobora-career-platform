@@ -1,4 +1,10 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export function normalizeApiBase(raw: string): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+}
+
+export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL || '');
 if (!API_BASE) {
   throw new Error('VITE_API_BASE_URL must be set. Example: https://jobora-api.onrender.com/api/v1');
 }
