@@ -5,6 +5,12 @@ if (!API_BASE) {
 
 function errorMessage(status: number, data: any): string {
   if (typeof data?.detail === 'string') return data.detail;
+  if (Array.isArray(data?.detail)) {
+    const msgs = data.detail
+      .map((item: any) => (typeof item?.msg === 'string' ? item.msg.replace(/^Value error,\s*/i, '') : null))
+      .filter(Boolean);
+    if (msgs.length) return msgs.join(' · ');
+  }
   if (data?.detail && typeof data.detail === 'object') {
     const detail = data.detail;
     return `${detail.provider || 'Service'} ${detail.status || status}: ${detail.message || 'Request failed'}`;
