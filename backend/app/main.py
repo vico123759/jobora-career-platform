@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import is_production_env, settings
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.db.session import Base, engine
+import app.models.models  # noqa: F401
 from app.api.routes import (
     admin,
     academy,
