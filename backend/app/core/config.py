@@ -16,7 +16,7 @@ def normalize_database_url(raw_url: str, *, require_postgres: bool = False) -> s
 
     Never includes the raw URL or credentials in raised error messages.
     """
-    url = (raw_url or "").strip()
+    url = (raw_url or "").strip().strip('"').strip("'").strip()
     if not url:
         if require_postgres:
             raise RuntimeError(
