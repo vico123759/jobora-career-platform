@@ -103,3 +103,58 @@ def test_register_rolls_back_when_email_delivery_fails(monkeypatch):
         assert r2.status_code == 503
     finally:
         app.dependency_overrides.clear()
+
+
+def test_google_auth_missing_client_id(monkeypatch):
+    monkeypatch.setattr("app.api.routes.auth.settings.GOOGLE_CLIENT_ID", "")
+    client = _make_test_client()
+    try:
+        resp = client.post("/api/v1/auth/google", json={"credential": "dummy.id.token"})
+        assert resp.status_code == 503
+        assert "GOOGLE_CLIENT_ID" in resp.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_google_auth_invalid_token_returns_401(monkeypatch):
+    monkeypatch.setattr("app.api.routes.auth.settings.GOOGLE_CLIENT_ID", "test-client-id")
+
+    def bad_verify(*args, **kwargs):
+        raise ValueError("Invalid token")
+
+    monkeypatch.setattr("google.oauth2.id_token.verify_oauth2_token", bad_verify)
+    client = _make_test_client()
+    try:
+        resp = client.post("/api/v1/auth/google", json={"credential": "invalid.id.token"})
+        assert resp.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_google_auth_valid_token_creates_and_logs_in_user(monkeypatch):
+    monkeypatch.setattr("app.api.routes.auth.settings.GOOGLE_CLIENT_ID", "test-client-id")
+
+    def good_verify(*args, **kwargs):
+        return {
+            "email": "googleuser@example.com",
+            "email_verified": True,
+            "name": "Google User",
+        }
+
+    monkeypatch.setattr("google.oauth2.id_token.verify_oauth2_token", good_verify)
+    client = _make_test_client()
+    try:
+        # First call auto-creates verified user and returns JWT
+        r1 = client.post("/api/v1/auth/google", json={"credential": "valid.id.token"})
+        assert r1.status_code == 200
+        data1 = r1.json()
+        assert data1["token_type"] == "bearer"
+        assert data1["user"]["email"] == "googleuser@example.com"
+        assert data1["user"]["full_name"] == "Google User"
+
+        # Second call logs in existing user
+        r2 = client.post("/api/v1/auth/google", json={"credential": "valid.id.token"})
+        assert r2.status_code == 200
+        assert r2.json()["user"]["id"] == data1["user"]["id"]
+    finally:
+        app.dependency_overrides.clear()

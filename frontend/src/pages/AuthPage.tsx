@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { apiFetch } from '../lib/api';
 import { Check, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { AuthMascot } from '../components/AuthMascot';
@@ -125,6 +126,30 @@ useEffect(() => {
       navigate('/dashboard');
      } catch (err: any) {
       setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      setError('Google Sign-In did not return a valid credential.');
+      return;
+    }
+    setError(null);
+    setInfo(null);
+    setLoading(true);
+    try {
+      const data = await apiFetch<{ access_token: string; user: any }>('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ credential: credentialResponse.credential }),
+      });
+      localStorage.setItem('jobora_token', data.access_token);
+      localStorage.setItem('jobora_user', JSON.stringify(data.user));
+      markSuccess();
+      navigate('/dashboard');
+    } catch (err: any) {
+      setError(err.message || 'Google Sign-In failed.');
     } finally {
       setLoading(false);
     }
@@ -284,6 +309,25 @@ useEffect(() => {
             {loading ? <><LoaderCircle className="auth-spinner" /> Please wait...</> : submitSuccess ? <><Check /> Success</> : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify email' : mode === 'forgot' ? 'Send reset token' : 'Reset password'}
           </button>
         </form>
+
+        {(mode === 'login' || mode === 'register') && (
+          <div className="mt-4 flex flex-col items-center gap-3">
+            <div className="flex items-center gap-3 w-full text-xs text-zinc-500">
+              <span className="h-px flex-1 bg-zinc-800" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-zinc-800" />
+            </div>
+            <div className="flex justify-center w-full">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError('Google Sign-In failed. Please try again.')}
+                theme="filled_black"
+                shape="pill"
+                text={mode === 'register' ? 'signup_with' : 'signin_with'}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="auth-mode-switch">
           {mode === 'login' ? (

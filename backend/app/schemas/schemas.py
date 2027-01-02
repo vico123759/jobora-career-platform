@@ -14,6 +14,10 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+
+class GoogleAuthIn(BaseModel):
+    credential: str = Field(min_length=10)
+
 class VerifyEmailIn(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=6)

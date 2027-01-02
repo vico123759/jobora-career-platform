@@ -10,7 +10,7 @@ from app.models.models import (
     User, Application, Company, CalendarEvent, StudyProgress,
     ResearchReport, GeneratedImage, AIConversation, Document, Resume
 )
-from app.schemas.schemas import UserRegister, UserLogin, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest, PreferencesIn
+from app.schemas.schemas import UserRegister, UserLogin, GoogleAuthIn, TokenOut, UserOut, VerifyEmailIn, ForgotPasswordRequest, ResetPasswordRequest, PreferencesIn
 from app.core.config import settings
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import hash_password, verify_password, create_access_token
@@ -167,6 +167,63 @@ def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)):
     user.failed_login_attempts = 0
     user.locked_until = None
     db.commit()
+
+    token = create_access_token(str(user.id))
+    return TokenOut(access_token=token, user=user)
+
+
+@router.post("/google", response_model=TokenOut)
+def google_auth(payload: GoogleAuthIn, db: Session = Depends(get_db)):
+    client_id = settings.GOOGLE_CLIENT_ID.strip()
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google Sign-In is not configured on this server (GOOGLE_CLIENT_ID is missing).",
+        )
+
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token
+
+    try:
+        idinfo = id_token.verify_oauth2_token(
+            payload.credential,
+            google_requests.Request(),
+            client_id,
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google ID token.",
+        )
+
+    email = str(idinfo.get("email") or "").strip().lower()
+    if not email or not idinfo.get("email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is missing or not verified.",
+        )
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        display_name = str(idinfo.get("name") or email.split("@")[0]).strip()[:150] or "Jobora User"
+        unusable_password = secrets.token_urlsafe(48)
+        user = User(
+            email=email,
+            full_name=display_name,
+            hashed_password=hash_password(unusable_password),
+            is_verified=True,
+            is_active=True,
+            marketing_consent=False,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    else:
+        if not user.is_active:
+            raise HTTPException(status_code=403, detail="Account is inactive.")
+        if not user.is_verified:
+            user.is_verified = True
+            db.commit()
 
     token = create_access_token(str(user.id))
     return TokenOut(access_token=token, user=user)

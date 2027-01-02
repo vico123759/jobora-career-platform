@@ -98,6 +98,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
     GEMINI_FALLBACK_MODEL: str = ""
+    GOOGLE_CLIENT_ID: str = ""
     UPLOAD_DIR: str = "./uploads"
     BREVO_API_KEY: str = ""
     SENDGRID_API_KEY: str = ""
