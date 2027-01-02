@@ -16,7 +16,13 @@ class UserLogin(BaseModel):
 
 
 class GoogleAuthIn(BaseModel):
-    credential: str = Field(min_length=10)
+    credential: str | None = None
+    id_token: str | None = None
+    token: str | None = None
+
+    def resolved_token(self) -> str:
+        tok = (self.credential or self.id_token or self.token or "").strip()
+        return tok
 
 class VerifyEmailIn(BaseModel):
     email: EmailStr

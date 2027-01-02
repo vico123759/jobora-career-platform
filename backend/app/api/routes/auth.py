@@ -184,9 +184,16 @@ def google_auth(payload: GoogleAuthIn, db: Session = Depends(get_db)):
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token
 
+    raw_token = payload.resolved_token()
+    if len(raw_token) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Missing Google ID token (expected 'credential').",
+        )
+
     try:
         idinfo = id_token.verify_oauth2_token(
-            payload.credential,
+            raw_token,
             google_requests.Request(),
             client_id,
         )
