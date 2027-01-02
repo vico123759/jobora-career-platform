@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -18,6 +19,7 @@ from app.core.email import EmailDeliveryError, send_email
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+logger = logging.getLogger("jobora.auth")
 def send_verification_email(to_email: str, code: str):
     try:
         send_email(to_email, "Verify your Jobora account", f"<p>Your verification code is: <strong>{code}</strong></p>")
@@ -197,7 +199,8 @@ def google_auth(payload: GoogleAuthIn, db: Session = Depends(get_db)):
             google_requests.Request(),
             client_id,
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("Google ID token verification failed: %s: %s", type(exc).__name__, str(exc)[:200])
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired Google ID token.",
@@ -234,8 +237,9 @@ def google_auth(payload: GoogleAuthIn, db: Session = Depends(get_db)):
                 db.commit()
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
         db.rollback()
+        logger.exception("Google sign-in DB error: %s: %s", type(exc).__name__, str(exc)[:200])
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to complete Google sign-in. Please try again.",
