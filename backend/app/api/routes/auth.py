@@ -211,26 +211,35 @@ def google_auth(payload: GoogleAuthIn, db: Session = Depends(get_db)):
         )
 
     user = db.query(User).filter(User.email == email).first()
-    if not user:
-        display_name = str(idinfo.get("name") or email.split("@")[0]).strip()[:150] or "Jobora User"
-        unusable_password = secrets.token_urlsafe(48)
-        user = User(
-            email=email,
-            full_name=display_name,
-            hashed_password=hash_password(unusable_password),
-            is_verified=True,
-            is_active=True,
-            marketing_consent=False,
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    else:
-        if not user.is_active:
-            raise HTTPException(status_code=403, detail="Account is inactive.")
-        if not user.is_verified:
-            user.is_verified = True
+    try:
+        if not user:
+            display_name = str(idinfo.get("name") or email.split("@")[0]).strip()[:150] or "Jobora User"
+            unusable_password = secrets.token_urlsafe(48)
+            user = User(
+                email=email,
+                full_name=display_name,
+                hashed_password=hash_password(unusable_password),
+                is_verified=True,
+                is_active=True,
+                marketing_consent=False,
+            )
+            db.add(user)
             db.commit()
+            db.refresh(user)
+        else:
+            if not user.is_active:
+                raise HTTPException(status_code=403, detail="Account is inactive.")
+            if not user.is_verified:
+                user.is_verified = True
+                db.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to complete Google sign-in. Please try again.",
+        )
 
     token = create_access_token(str(user.id))
     return TokenOut(access_token=token, user=user)
