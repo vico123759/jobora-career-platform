@@ -19,7 +19,7 @@ from app.schemas.schemas import (
     AIChatRequest, ResearchRequest, ImageGenRequest, StudyProgressModuleUpdate, CookieConsentIn
 )
 from app.api.deps import get_current_user
-from app.services.jobs.service import search_jobs_unified
+from app.services.jobs.service import search_cached_jobs, search_jobs_unified, serialize_job
 
 router = APIRouter(tags=["Core Modules"])
 logger = logging.getLogger("jobora.ai")
@@ -91,34 +91,23 @@ def search_jobs(
     q: str | None = Query(default=None),
     location: str | None = Query(default=None),
     work_arrangement: str | None = Query(default=None),
+    remote_only: bool = Query(default=False),
+    source: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    query = db.query(JobOpportunity).filter(JobOpportunity.is_active == True)
-    if q:
-        like = f"%{q.strip()}%"
-        query = query.filter((JobOpportunity.title.ilike(like)) | (JobOpportunity.company_name.ilike(like)))
-    if location:
-        query = query.filter(JobOpportunity.location.ilike(f"%{location.strip()}%"))
-    if work_arrangement:
-        query = query.filter(JobOpportunity.work_arrangement == work_arrangement.lower())
-    results = query.order_by(JobOpportunity.created_at.desc()).limit(50).all()
+    results = search_cached_jobs(
+        db,
+        query=q or "",
+        location=location or "",
+        work_arrangement=work_arrangement or "",
+        remote_only=remote_only,
+        source=source or "",
+        fresh_only=False,
+        limit=50,
+    )
     return {
-        "results": [
-            {
-                "id": r.id,
-                "title": r.title,
-                "company_name": r.company_name,
-                "location": r.location,
-                "work_arrangement": r.work_arrangement,
-                "salary_info": r.salary_info,
-                "source_platform": r.source_platform,
-                "apply_url": r.apply_url,
-                "posted_date": r.posted_date.isoformat() if r.posted_date else None,
-                "eligibility_notes": r.eligibility_notes,
-            }
-            for r in results
-        ],
-        "notice": None if results else "No verified vacancies match your filter yet. Connect a licensed job-source API in modules.py to pull live listings.",
+        "results": [serialize_job(r) for r in results],
+        "notice": None if results else "No cached vacancies match your filter yet. Use Discover Jobs search to pull live listings.",
     }
 
 

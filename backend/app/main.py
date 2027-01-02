@@ -42,7 +42,7 @@ if allowed_hosts and allowed_hosts != ["*"]:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 # Restrictive CORS
-origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+origins = [o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()]
 if not origins:
     # No CORS origins configured — allow all origins without credentials
     # (safe fallback; set CORS_ORIGINS env var for production)

@@ -77,6 +77,8 @@ def register(payload: UserRegister, request: Request, db: Session = Depends(get_
     try:
         send_verification_email(user.email, raw_verification_code)
     except EmailDeliveryError as exc:
+        db.delete(user)
+        db.commit()
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "Verification code sent to your email."}
 
